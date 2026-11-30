@@ -17,12 +17,13 @@
 
 ---
 
-## Phase 1 — Playable Foundation (In Progress — Increment 1A)
+## Phase 1 — Playable Foundation (In Progress — Increment 1B)
 - [x] Design & document Phase 1 vertical slice specs in `docs/systems/combat-and-movement.md` and `docs/regions/aethelgard-outpost.md`.
-- [x] Implement `InputController` supporting Keyboard/Mouse, Gamepad, and Mobile touch controls (Sprint, Dodge, Block, Lock-On).
+- [x] Implement `InputController` supporting Keyboard/Mouse, Gamepad, and Mobile touch controls (Sprint, Dodge, Block, Lock-On, LightAttack, CastPrimary).
+- [x] Implement `HapticController` for Gamepad controller vibrations (`HapticService`).
 - [x] Implement `CameraController` (sprint FOV response + `LockableTarget` lock-on).
 - [x] Implement `ResourceService` + `HUDController` (server-authoritative HP/Stamina/Mana + regen + client HUD).
 - [x] Implement movement abilities: `MovementService` + `MovementController` (Sprint, Dodge-roll with i-frames, Block/Parry state).
-- [ ] Playtest Increment 1A in Roblox Studio (PC + mobile emulator) before starting Increment 1B.
-- [ ] **Increment 1B:** Implement `CombatService` + `CombatController` + `VFXController` (3-hit melee combo + starter arcane projectile + object-pooled VFX).
+- [x] **Increment 1B:** Implement `CombatService` + `CombatController` + `VFXController` + `TargetDummyService` (3-hit melee combo, Arcane Bolt, pooled VFX, 2 Training Dolls w/ health bars, Sparring Pulse Totem).
+- [ ] Playtest Increment 1B in Roblox Studio (PC + controller if available).
 - [ ] **Increment 1C:** Greybox starting micro-region (*Aethelgard Outpost* + *Whispering Glade*) with 1–2 telegraphed hostile creatures and 2 interactive NPCs.

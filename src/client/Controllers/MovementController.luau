@@ -16,6 +16,7 @@ local NetworkConstants = require(Shared.Constants.NetworkConstants)
 
 local InputController = require(script.Parent.Parent.Core.InputController)
 local NetworkClient = require(script.Parent.Parent.Core.NetworkClient)
+local HapticController = require(script.Parent.Parent.Core.HapticController)
 
 type InputAction = CombatTypes.InputAction
 type MovementActionKind = CombatTypes.MovementActionKind
@@ -25,7 +26,7 @@ local ATTRS = MovementConstants.ATTRIBUTES
 
 local MovementController = {
 	Name = "MovementController",
-	Dependencies = { "InputController", "NetworkClient" },
+	Dependencies = { "InputController", "NetworkClient", "HapticController" },
 }
 
 local localPlayer = Players.LocalPlayer
@@ -154,6 +155,7 @@ function MovementController:Init()
 			lastDodgeAttemptAt = now
 			sendIntent("Dodge")
 			performLocalDash()
+			HapticController.Trigger("Dodge")
 		end
 	end)
 

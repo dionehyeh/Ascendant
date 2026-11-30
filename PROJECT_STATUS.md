@@ -1,16 +1,19 @@
 # PROJECT STATUS — ASCENDANT: REALMS OF ETERNITY
 
-**Current Phase:** Phase 1 — Playable Foundation (Increment 1A: Input, Camera, Movement & Resources)  
-**Build Status:** Increment 1A authored on `feat/phase1-input-camera-movement`; awaiting Studio playtest verification  
+**Current Phase:** Phase 1 — Playable Foundation (Increment 1B: Combat, Training Dolls, Haptics & Pooled VFX)  
+**Build Status:** Increment 1B authored on `feat/phase1-combat-haptics-dummies`; awaiting Studio playtest verification  
 **Target Platform:** Roblox (Luau `--!strict`, Rojo 7, Roblox Studio)
 
 ---
 
 ## 1. Current State Summary
-- Phase 0 foundation verified and merged to `main`.
-- Phase 1 design specs written (`docs/systems/combat-and-movement.md`, `docs/regions/aethelgard-outpost.md`).
-- Increment 1A implemented: cross-platform `InputController`, `CameraController` (sprint FOV + lock-on), server-authoritative `ResourceService` (HP/Stamina/Mana + regen) and `MovementService` (Sprint/Dodge/Block), client `MovementController` (dash impulse + state highlights), and `HUDController`.
-- **Next:** Run Studio playtest for Increment 1A, then proceed to Increment 1B (melee combo, arcane projectile, `CombatService`, `VFXController`).
+- Phase 0 and Phase 1A merged to `main`.
+- Increment 1B implemented:
+  - Server-authoritative `CombatService` (3-hit melee combo, starter Arcane Bolt, dodge/parry/block defense mitigation).
+  - `TargetDummyService` spawning two Training Dolls with overhead health bars/auto-regen and a Sparring Pulse Totem for testing Dodge i-frames and Block/Parry.
+  - Gamepad `HapticController` (`HapticService` vibrations on swings, hits, casts, dodges, blocks, parries, and damage).
+  - Object-pooled `VFXController` (slash arcs, Arcane Bolt orbs, hit bursts, floating combat text, and telegraph rings) + `CombatController`.
+- **Next:** Playtest Increment 1B in Roblox Studio, then proceed to Increment 1C (greybox *Aethelgard Outpost* + *Whispering Glade*, interactive NPCs, and telegraphed AI creatures).
 
 ---
 
@@ -18,9 +21,9 @@
 | System | Location | Status | Notes |
 |---|---|---|---|
 | Phase 0 Core & Diagnostics | `src/shared/`, `src/server/Core/`, `src/client/Core/` | Verified in Studio | Lifecycle, `NetworkRouter`, `ConfigRegistry`, `SystemPing` |
-| Cross-Platform Input & Camera | `InputController`, `CameraController` | Authored (1A) | Keyboard/Gamepad/Touch bindings; sprint FOV & `LockableTarget` camera |
-| Server Resources & Movement | `ResourceService`, `MovementService` | Authored (1A) | Server-authoritative HP/Stamina/Mana, sprint drain, dodge i-frames, block/parry window |
-| Client Movement & Resource HUD | `MovementController`, `HUDController` | Authored (1A) | Dash impulse, dodge/block highlights, HP/Stamina/Mana bars |
+| Cross-Platform Input & Camera | `InputController`, `CameraController`, `HapticController` | Verified (1A) / Authored (1B) | Keyboard/Gamepad/Touch bindings, sprint FOV, lock-on, controller haptics |
+| Server Resources & Movement | `ResourceService`, `MovementService` | Verified in Studio (1A) | Server-authoritative HP/Stamina/Mana, sprint drain, dodge i-frames, block/parry window |
+| Combat & Training Ground | `CombatService`, `TargetDummyService`, `CombatController`, `VFXController` | Authored (1B) | 3-hit melee combo, Arcane Bolt, 2 Training Dolls w/ HP bars, Sparring Pulse Totem, pooled VFX |
 
 ---
 

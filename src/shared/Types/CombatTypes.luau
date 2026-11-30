@@ -20,4 +20,34 @@ export type ResourceSnapshot = {
 
 export type CombatState = "Idle" | "Sprinting" | "Dodging" | "Blocking" | "Attacking" | "Staggered" | "Dead"
 
+export type CombatIntentKind = "LightAttack" | "CastPrimary"
+
+export type CombatIntentPayload = {
+	action: CombatIntentKind,
+	aimDirection: Vector3?,
+}
+
+export type CombatFeedbackKind =
+	"MeleeSwing"
+	| "BoltCast"
+	| "Hit"
+	| "Blocked"
+	| "Parried"
+	| "Dodged"
+	| "TotemTelegraph"
+	| "TotemPulse"
+
+export type CombatFeedbackPayload = {
+	kind: CombatFeedbackKind,
+	attackerUserId: number?,
+	targetUserId: number?,
+	origin: Vector3?,
+	direction: Vector3?,
+	position: Vector3?,
+	comboStep: number?,
+	damage: number?,
+	radius: number?,
+	duration: number?,
+}
+
 return {}

@@ -46,6 +46,18 @@ local BINDINGS: { ActionBinding } = {
 		touchPosition = UDim2.new(1, -90, 1, -105),
 		inputs = { Enum.KeyCode.Tab, Enum.KeyCode.ButtonR3 },
 	},
+	{
+		action = "LightAttack",
+		touchTitle = "Attack",
+		touchPosition = UDim2.new(1, -220, 1, -105),
+		inputs = { Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonX },
+	},
+	{
+		action = "CastPrimary",
+		touchTitle = "Bolt",
+		touchPosition = UDim2.new(1, -220, 1, -170),
+		inputs = { Enum.KeyCode.E, Enum.KeyCode.ButtonY },
+	},
 }
 
 local InputController = {

@@ -127,7 +127,7 @@ local function buildGui()
 
 	local container = Instance.new("Frame")
 	container.Name = "StatusPanel"
-	container.Size = UDim2.fromOffset(250, 118)
+	container.Size = UDim2.fromOffset(310, 118)
 	container.Position = UDim2.new(0, 18, 1, -136)
 	container.BackgroundColor3 = Color3.fromRGB(12, 14, 20)
 	container.BackgroundTransparency = 0.25
@@ -155,7 +155,7 @@ local function buildGui()
 	header.Size = UDim2.new(1, 0, 0, 16)
 	header.BackgroundTransparency = 1
 	header.Font = Enum.Font.GothamBold
-	header.Text = "STATE: IDLE  |  Shift Sprint · Q Dodge · F Block"
+	header.Text = "STATE: IDLE  |  LMB/X Hit · E/Y Bolt · Q Dodge · F Block"
 	header.TextColor3 = Color3.fromRGB(205, 214, 232)
 	header.TextSize = 10
 	header.TextXAlignment = Enum.TextXAlignment.Left
@@ -174,7 +174,7 @@ local function refreshStateText(character: Model?)
 	end
 	local rawState = if character then character:GetAttribute(MovementConstants.ATTRIBUTES.COMBAT_STATE) else nil
 	local stateText = if type(rawState) == "string" then string.upper(rawState) else "IDLE"
-	stateLabel.Text = `STATE: {stateText}  |  Shift Sprint · Q Dodge · F Block`
+	stateLabel.Text = `STATE: {stateText}  |  LMB/X Hit · E/Y Bolt · Q Dodge · F Block`
 end
 
 function HUDController:Init()

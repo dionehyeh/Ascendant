@@ -38,6 +38,18 @@ NetworkConstants.CHANNELS = table.freeze({
 		rateLimit = { capacity = 30, refillPerSecond = 20 },
 		description = "Server-to-client authoritative HP, Stamina, and Mana updates.",
 	},
+	COMBAT_INTENT = {
+		name = "CombatIntent",
+		kind = "Event",
+		rateLimit = { capacity = 16, refillPerSecond = 8 },
+		description = "Client-to-server light melee and primary spell intent requests.",
+	},
+	COMBAT_FEEDBACK = {
+		name = "CombatFeedback",
+		kind = "Event",
+		rateLimit = { capacity = 40, refillPerSecond = 30 },
+		description = "Server-to-clients compact VFX, hit confirmation, and telegraph cues.",
+	},
 } :: { [string]: ChannelDefinition })
 
 return table.freeze(NetworkConstants)
