@@ -155,7 +155,9 @@ function CombatController:Init()
 			end
 			nextSwingAt = now + CombatConstants.MELEE.SWING_COOLDOWN_SECONDS
 			local aimDir = computeAimDirection(true)
-			faceDirection(aimDir)
+			if CameraController.GetViewMode() == "TPS" then
+				faceDirection(aimDir)
+			end
 			HapticController.Trigger("Swing")
 			NetworkClient.FireServer(INTENT_CHANNEL, {
 				action = "LightAttack",
@@ -167,7 +169,9 @@ function CombatController:Init()
 			end
 			nextBoltAt = now + CombatConstants.ARCANE_BOLT.COOLDOWN_SECONDS
 			local aimDir = computeAimDirection(false)
-			faceDirection(aimDir)
+			if CameraController.GetViewMode() == "TPS" then
+				faceDirection(aimDir)
+			end
 			HapticController.Trigger("Cast")
 			NetworkClient.FireServer(INTENT_CHANNEL, {
 				action = "CastPrimary",

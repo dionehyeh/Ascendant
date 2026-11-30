@@ -17,6 +17,7 @@ local MovementConstants = require(Shared.Constants.MovementConstants)
 local NetworkConstants = require(Shared.Constants.NetworkConstants)
 
 local NetworkRouter = require(script.Parent.Parent.Core.NetworkRouter)
+local GroundFinder = require(script.Parent.Parent.Core.GroundFinder)
 local CombatService = require(script.Parent.CombatService)
 
 type CreatureKind = "Boar" | "Wisp"
@@ -26,7 +27,8 @@ type CreatureSpec = {
 	name: string,
 	kind: CreatureKind,
 	level: number,
-	spawnPos: Vector3,
+	forwardOffset: number,
+	rightOffset: number,
 	maxHealth: number,
 	moveSpeed: number,
 	aggroRadius: number,
@@ -42,6 +44,7 @@ type CreatureSpec = {
 
 type CreatureInstance = {
 	spec: CreatureSpec,
+	spawnPos: Vector3,
 	model: Model,
 	root: Part,
 	humanoid: Humanoid,
@@ -60,7 +63,8 @@ local CREATURE_SPECS: { CreatureSpec } = {
 		name = "Ash-Horn Boar",
 		kind = "Boar",
 		level = 2,
-		spawnPos = Vector3.new(-10, 0, -54),
+		forwardOffset = 44,
+		rightOffset = -10,
 		maxHealth = 120,
 		moveSpeed = 12,
 		aggroRadius = 28,
@@ -77,7 +81,8 @@ local CREATURE_SPECS: { CreatureSpec } = {
 		name = "Ash-Horn Boar",
 		kind = "Boar",
 		level = 2,
-		spawnPos = Vector3.new(14, 0, -72),
+		forwardOffset = 52,
+		rightOffset = 12,
 		maxHealth = 120,
 		moveSpeed = 12,
 		aggroRadius = 28,
@@ -94,7 +99,8 @@ local CREATURE_SPECS: { CreatureSpec } = {
 		name = "Rift Wisp",
 		kind = "Wisp",
 		level = 3,
-		spawnPos = Vector3.new(0, 0, -84),
+		forwardOffset = 62,
+		rightOffset = 0,
 		maxHealth = 95,
 		moveSpeed = 10,
 		aggroRadius = 32,
@@ -111,7 +117,7 @@ local CREATURE_SPECS: { CreatureSpec } = {
 
 local AIService = {
 	Name = "AIService",
-	Dependencies = { "NetworkRouter", "CombatService" },
+	Dependencies = { "NetworkRouter", "CombatService", "WorldBuilderService" },
 }
 
 local creatures: { CreatureInstance } = {}
@@ -158,8 +164,9 @@ local function buildCreatureModel(parent: Folder, spec: CreatureSpec): CreatureI
 	local model = Instance.new("Model")
 	model.Name = `Lv.{spec.level} {spec.name}`
 
+	local spawnPos = GroundFinder.SnapToGround(GroundFinder.BuildRelativeOffset(spec.forwardOffset, spec.rightOffset))
 	local rootHeight = if spec.kind == "Wisp" then 3.5 else 2.0
-	local baseCFrame = CFrame.new(spec.spawnPos + Vector3.new(0, rootHeight, 0))
+	local baseCFrame = CFrame.new(spawnPos + Vector3.new(0, rootHeight, 0))
 	local root = makePart(
 		model,
 		"HumanoidRootPart",
@@ -311,6 +318,7 @@ local function buildCreatureModel(parent: Folder, spec: CreatureSpec): CreatureI
 
 	local entry: CreatureInstance = {
 		spec = spec,
+		spawnPos = spawnPos,
 		model = model,
 		root = root,
 		humanoid = humanoid,
@@ -318,7 +326,7 @@ local function buildCreatureModel(parent: Folder, spec: CreatureSpec): CreatureI
 		hpLabel = hpLabel,
 		state = "Idle",
 		stateEndsAt = 0,
-		targetPos = spec.spawnPos,
+		targetPos = spawnPos,
 		respawnAt = 0,
 	}
 
@@ -371,8 +379,12 @@ local function steerTowards(entry: CreatureInstance, goalPos: Vector3, dt: numbe
 	end
 
 	local step = math.min(dist, entry.spec.moveSpeed * dt)
-	local nextPos = currentPos + delta.Unit * step
-	local nextCFrame = CFrame.lookAt(nextPos, flatGoal)
+	local nextXZ = currentPos + delta.Unit * step
+	local ground = GroundFinder.SnapToGround(nextXZ)
+	local rootHeight = if entry.spec.kind == "Wisp" then 3.5 else 2.0
+	local nextPos = Vector3.new(nextXZ.X, ground.Y + rootHeight, nextXZ.Z)
+	local lookGoal = Vector3.new(flatGoal.X, nextPos.Y, flatGoal.Z)
+	local nextCFrame = CFrame.lookAt(nextPos, lookGoal)
 	entry.model:PivotTo(nextCFrame)
 end
 
@@ -400,7 +412,7 @@ function AIService:Start()
 					entry.state = "Idle"
 					entry.humanoid.Health = entry.spec.maxHealth
 					local rootHeight = if entry.spec.kind == "Wisp" then 3.5 else 2.0
-					entry.model:PivotTo(CFrame.new(entry.spec.spawnPos + Vector3.new(0, rootHeight, 0)))
+					entry.model:PivotTo(CFrame.new(entry.spawnPos + Vector3.new(0, rootHeight, 0)))
 					setVisualVisible(entry, true)
 					updateOverhead(entry)
 					CollectionService:AddTag(entry.model, CombatConstants.TAGS.COMBAT_TARGET)
@@ -408,7 +420,7 @@ function AIService:Start()
 				end
 			elseif entry.state == "Windup" then
 				if now >= entry.stateEndsAt then
-					local strikePos = Vector3.new(entry.targetPos.X, 0.2, entry.targetPos.Z)
+					local strikePos = GroundFinder.SnapToGround(entry.targetPos) + Vector3.new(0, 0.15, 0)
 					NetworkRouter.FireAllClients(FEEDBACK_CHANNEL, {
 						kind = "TotemPulse",
 						position = strikePos,
@@ -430,7 +442,7 @@ function AIService:Start()
 						entry.state = "Windup"
 						entry.stateEndsAt = now + entry.spec.windupSeconds
 						entry.targetPos = if entry.spec.kind == "Wisp" then playerPos else entry.root.Position
-						local telegraphPos = Vector3.new(entry.targetPos.X, 0.2, entry.targetPos.Z)
+						local telegraphPos = GroundFinder.SnapToGround(entry.targetPos) + Vector3.new(0, 0.15, 0)
 						NetworkRouter.FireAllClients(FEEDBACK_CHANNEL, {
 							kind = "TotemTelegraph",
 							position = telegraphPos,
@@ -443,7 +455,7 @@ function AIService:Start()
 					end
 				else
 					entry.state = "Idle"
-					steerTowards(entry, entry.spec.spawnPos, dt)
+					steerTowards(entry, entry.spawnPos, dt)
 				end
 			end
 		end

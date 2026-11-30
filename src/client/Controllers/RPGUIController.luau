@@ -570,6 +570,7 @@ local function buildUI()
 
 	local closePanelBtn = makeButton(panelFrame, "Close", "X", Color3.fromRGB(145, 52, 62), UDim2.fromOffset(28, 26))
 	closePanelBtn.Position = UDim2.new(1, -36, 0, 8)
+	closePanelBtn.Modal = true
 	closePanelBtn.Activated:Connect(function()
 		activePanel = "None"
 		renderPanel()
@@ -625,6 +626,7 @@ local function buildUI()
 	dialogueActionBtn =
 		makeButton(dialogueFrame, "Action", "Next", Color3.fromRGB(58, 134, 214), UDim2.fromOffset(132, 30))
 	dialogueActionBtn.Position = UDim2.new(1, -228, 1, -38)
+	dialogueActionBtn.Modal = true
 	dialogueActionBtn.Activated:Connect(function()
 		if not currentDialogue then
 			return

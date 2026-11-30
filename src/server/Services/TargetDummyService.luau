@@ -17,6 +17,7 @@ local NetworkConstants = require(Shared.Constants.NetworkConstants)
 local Signal = require(Shared.Utils.Signal)
 
 local NetworkRouter = require(script.Parent.Parent.Core.NetworkRouter)
+local GroundFinder = require(script.Parent.Parent.Core.GroundFinder)
 
 type DummyEntry = {
 	model: Model,
@@ -35,7 +36,7 @@ local FEEDBACK_CHANNEL = NetworkConstants.CHANNELS.COMBAT_FEEDBACK.name
 
 local TargetDummyService = {
 	Name = "TargetDummyService",
-	Dependencies = { "NetworkRouter" },
+	Dependencies = { "NetworkRouter", "WorldBuilderService" },
 	PulseFired = Signal.new() :: Signal.Signal<Vector3, number, number>,
 }
 
@@ -301,8 +302,12 @@ function TargetDummyService:Init()
 	end
 
 	local trainingFolder = folder :: Folder
-	spawnTrainingDummy(trainingFolder, "Ashwood Training Doll", Vector3.new(-9, 0, -16), Color3.fromRGB(92, 198, 255))
-	spawnTrainingDummy(trainingFolder, "Ironbark Training Doll", Vector3.new(9, 0, -16), Color3.fromRGB(255, 176, 78))
+	local dollLeftPos = GroundFinder.SnapToGround(GroundFinder.BuildRelativeOffset(18, -7))
+	local dollRightPos = GroundFinder.SnapToGround(GroundFinder.BuildRelativeOffset(18, 7))
+	totemPosition = GroundFinder.SnapToGround(GroundFinder.BuildRelativeOffset(28, 0)) + Vector3.new(0, 0.5, 0)
+
+	spawnTrainingDummy(trainingFolder, "Ashwood Training Doll", dollLeftPos, Color3.fromRGB(92, 198, 255))
+	spawnTrainingDummy(trainingFolder, "Ironbark Training Doll", dollRightPos, Color3.fromRGB(255, 176, 78))
 	spawnSparringTotem(trainingFolder, totemPosition)
 end
 

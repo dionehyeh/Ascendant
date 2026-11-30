@@ -15,12 +15,13 @@ local MovementConstants = require(Shared.Constants.MovementConstants)
 local NetworkConstants = require(Shared.Constants.NetworkConstants)
 
 local NetworkClient = require(script.Parent.Parent.Core.NetworkClient)
+local CameraController = require(script.Parent.Parent.Core.CameraController)
 
 type ResourceSnapshot = CombatTypes.ResourceSnapshot
 
 local HUDController = {
 	Name = "HUDController",
-	Dependencies = { "NetworkClient" },
+	Dependencies = { "NetworkClient", "CameraController" },
 }
 
 type BarRefs = {
@@ -33,6 +34,7 @@ local healthBar: BarRefs? = nil
 local staminaBar: BarRefs? = nil
 local manaBar: BarRefs? = nil
 local stateLabel: TextLabel? = nil
+local crosshairFrame: Frame? = nil
 
 local function createResourceBar(
 	parent: Frame,
@@ -166,6 +168,36 @@ local function buildGui()
 	healthBar = createResourceBar(container, "HealthBar", "HP", Color3.fromRGB(206, 62, 74), 1)
 	staminaBar = createResourceBar(container, "StaminaBar", "STAMINA", Color3.fromRGB(224, 168, 52), 2)
 	manaBar = createResourceBar(container, "ManaBar", "MANA", Color3.fromRGB(64, 156, 236), 3)
+
+	-- Center crosshair visible in FPS mode
+	local crosshair = Instance.new("Frame")
+	crosshair.Name = "FPSCrosshair"
+	crosshair.Size = UDim2.fromOffset(14, 14)
+	crosshair.Position = UDim2.new(0.5, -7, 0.5, -7)
+	crosshair.BackgroundTransparency = 1
+	crosshair.Visible = CameraController.GetViewMode() == "FPS"
+	crosshair.Parent = screenGui
+
+	local dot = Instance.new("Frame")
+	dot.Size = UDim2.fromOffset(4, 4)
+	dot.Position = UDim2.new(0.5, -2, 0.5, -2)
+	dot.BackgroundColor3 = Color3.fromRGB(220, 244, 255)
+	dot.BorderSizePixel = 0
+	dot.Parent = crosshair
+	local dotCorner = Instance.new("UICorner")
+	dotCorner.CornerRadius = UDim.new(1, 0)
+	dotCorner.Parent = dot
+
+	local ring = Instance.new("UIStroke")
+	ring.Color = Color3.fromRGB(115, 225, 255)
+	ring.Thickness = 1.2
+	ring.Transparency = 0.25
+	ring.Parent = crosshair
+	local ringCorner = Instance.new("UICorner")
+	ringCorner.CornerRadius = UDim.new(1, 0)
+	ringCorner.Parent = crosshair
+
+	crosshairFrame = crosshair
 end
 
 local function refreshStateText(character: Model?)
@@ -174,11 +206,19 @@ local function refreshStateText(character: Model?)
 	end
 	local rawState = if character then character:GetAttribute(MovementConstants.ATTRIBUTES.COMBAT_STATE) else nil
 	local stateText = if type(rawState) == "string" then string.upper(rawState) else "IDLE"
-	stateLabel.Text = `STATE: {stateText}  |  LMB/X Hit · E/Y Bolt · Q Dodge · F Block`
+	local viewText = CameraController.GetViewMode()
+	stateLabel.Text = `STATE: {stateText} [{viewText}]  |  V View · LMB/X Hit · E/Y Bolt · Q Dodge`
 end
 
 function HUDController:Init()
 	buildGui()
+
+	CameraController.ViewModeChanged:Connect(function(mode: CameraController.ViewMode)
+		if crosshairFrame then
+			crosshairFrame.Visible = mode == "FPS"
+		end
+		refreshStateText(localPlayer.Character)
+	end)
 
 	local syncEvent = NetworkClient.GetEvent(NetworkConstants.CHANNELS.RESOURCE_SYNC.name)
 	syncEvent.OnClientEvent:Connect(function(payload: unknown)

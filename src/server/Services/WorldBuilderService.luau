@@ -226,7 +226,36 @@ local function buildWatchtower(parent: Instance, pos: Vector3)
 	model.Parent = parent
 end
 
+local BUILTIN_WORKSPACE_CHILDREN: { [string]: boolean } = {
+	Camera = true,
+	Terrain = true,
+	Baseplate = true,
+	SpawnLocation = true,
+	WorldRegions = true,
+	TrainingGround = true,
+	OutpostNPCs = true,
+	GladeCreatures = true,
+	ClientVFXPool = true,
+}
+
+local function hasCustomMapInWorkspace(): boolean
+	if Workspace.Terrain:CountCells() > 0 then
+		return true
+	end
+	for _, child in ipairs(Workspace:GetChildren()) do
+		if not BUILTIN_WORKSPACE_CHILDREN[child.Name] then
+			return true
+		end
+	end
+	return false
+end
+
 function WorldBuilderService:Init()
+	if hasCustomMapInWorkspace() then
+		print("[WorldBuilderService] Custom map detected in Workspace; skipping greybox plaza.")
+		return
+	end
+
 	local regionsFolder = Workspace:FindFirstChild("WorldRegions")
 	if not regionsFolder then
 		local created = Instance.new("Folder")

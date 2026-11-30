@@ -58,6 +58,12 @@ local BINDINGS: { ActionBinding } = {
 		touchPosition = UDim2.new(1, -220, 1, -170),
 		inputs = { Enum.KeyCode.E, Enum.KeyCode.Y, Enum.KeyCode.ButtonY },
 	},
+	{
+		action = "ToggleView",
+		touchTitle = "View",
+		touchPosition = UDim2.new(1, -90, 1, -235),
+		inputs = { Enum.KeyCode.V, Enum.KeyCode.DPadUp },
+	},
 }
 
 local InputController = {

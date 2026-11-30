@@ -13,6 +13,7 @@ local NetworkConstants = require(Shared.Constants.NetworkConstants)
 local RPGTypes = require(Shared.Types.RPGTypes)
 
 local NetworkRouter = require(script.Parent.Parent.Core.NetworkRouter)
+local GroundFinder = require(script.Parent.Parent.Core.GroundFinder)
 local QuestService = require(script.Parent.QuestService)
 
 type DialoguePayload = RPGTypes.DialoguePayload
@@ -22,8 +23,8 @@ type NPCSpec = {
 	id: string,
 	name: string,
 	role: string,
-	position: Vector3,
-	lookAt: Vector3,
+	forwardOffset: number,
+	rightOffset: number,
 	cloakColor: Color3,
 	questId: string,
 	buildLines: (status: "Available" | "InProgress" | "ReadyToTurnIn" | "Completed") -> { DialogueLine },
@@ -33,7 +34,7 @@ local DIALOGUE_CHANNEL = NetworkConstants.CHANNELS.NPC_DIALOGUE.name
 
 local NPCService = {
 	Name = "NPCService",
-	Dependencies = { "NetworkRouter", "QuestService" },
+	Dependencies = { "NetworkRouter", "QuestService", "WorldBuilderService" },
 }
 
 local NPC_SPECS: { NPCSpec } = {
@@ -41,8 +42,8 @@ local NPC_SPECS: { NPCSpec } = {
 		id = "instructor_kaelen",
 		name = "Instructor Kaelen",
 		role = "Combat Trainer",
-		position = Vector3.new(-11, 0, 2),
-		lookAt = Vector3.new(0, 0, 8),
+		forwardOffset = 10,
+		rightOffset = -8,
 		cloakColor = Color3.fromRGB(66, 128, 198),
 		questId = "prove_your_mettle",
 		buildLines = function(status)
@@ -88,8 +89,8 @@ local NPC_SPECS: { NPCSpec } = {
 		id = "warden_veylan",
 		name = "Warden Veylan",
 		role = "Outpost Guide",
-		position = Vector3.new(11, 0, -4),
-		lookAt = Vector3.new(0, 0, 6),
+		forwardOffset = 14,
+		rightOffset = 8,
 		cloakColor = Color3.fromRGB(68, 148, 96),
 		questId = "glade_culling",
 		buildLines = function(status)
@@ -155,7 +156,10 @@ local function spawnNPC(parent: Folder, spec: NPCSpec)
 	local model = Instance.new("Model")
 	model.Name = spec.name
 
-	local facing = CFrame.lookAt(spec.position + Vector3.new(0, 3, 0), spec.lookAt + Vector3.new(0, 3, 0))
+	local spawnOrigin = GroundFinder.GetSpawnOrigin()
+	local npcPos = GroundFinder.SnapToGround(GroundFinder.BuildRelativeOffset(spec.forwardOffset, spec.rightOffset))
+	local lookTarget = Vector3.new(spawnOrigin.X, npcPos.Y, spawnOrigin.Z)
+	local facing = CFrame.lookAt(npcPos + Vector3.new(0, 3, 0), lookTarget + Vector3.new(0, 3, 0))
 	local torso = makePart(model, "Torso", Vector3.new(2, 2.2, 1), facing, spec.cloakColor, Enum.Material.SmoothPlastic)
 	makePart(
 		model,

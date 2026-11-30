@@ -5,7 +5,15 @@
 	movement defense states, and combat feedback.
 ]]
 
-export type InputAction = "Sprint" | "Dodge" | "Block" | "LightAttack" | "CastPrimary" | "LockOn" | "Interact"
+export type InputAction =
+	"Sprint"
+	| "Dodge"
+	| "Block"
+	| "LightAttack"
+	| "CastPrimary"
+	| "LockOn"
+	| "Interact"
+	| "ToggleView"
 
 export type MovementActionKind = "SprintStart" | "SprintEnd" | "Dodge" | "BlockStart" | "BlockEnd"
 
