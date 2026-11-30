@@ -17,14 +17,12 @@
 
 ---
 
-## Phase 1 — Playable Foundation (Do Not Start Until Phase 0 Gate Passes)
-- [ ] Design & document Phase 1 vertical slice specs in `docs/systems/combat-prototype.md` and `docs/regions/aethelgard-outpost.md`.
-- [ ] Implement `InputController` supporting Keyboard/Mouse, Gamepad, and Mobile touch controls.
-- [ ] Implement `CameraController` (third-person action camera + optional target lock-on).
-- [ ] Implement movement abilities: Sprint, Dodge-roll (i-frames + stamina cost), Block/Parry state.
-- [ ] Implement `CombatService` server state machine & stamina/mana regeneration loop.
-- [ ] Implement 3-hit light melee combo + 1 starter arcane projectile with server hit validation.
-- [ ] Implement `VFXController` with object pooling for slash trails, impacts, and enemy telegraphs.
-- [ ] Greybox starting micro-region (*Aethelgard Outpost* + *Whispering Glade*).
-- [ ] Add 1–2 hostile training creatures with telegraphed attacks and 2 interactive NPCs.
-- [ ] Playtest full Phase 1 vertical slice on PC and Roblox Studio mobile emulator.
+## Phase 1 — Playable Foundation (In Progress — Increment 1A)
+- [x] Design & document Phase 1 vertical slice specs in `docs/systems/combat-and-movement.md` and `docs/regions/aethelgard-outpost.md`.
+- [x] Implement `InputController` supporting Keyboard/Mouse, Gamepad, and Mobile touch controls (Sprint, Dodge, Block, Lock-On).
+- [x] Implement `CameraController` (sprint FOV response + `LockableTarget` lock-on).
+- [x] Implement `ResourceService` + `HUDController` (server-authoritative HP/Stamina/Mana + regen + client HUD).
+- [x] Implement movement abilities: `MovementService` + `MovementController` (Sprint, Dodge-roll with i-frames, Block/Parry state).
+- [ ] Playtest Increment 1A in Roblox Studio (PC + mobile emulator) before starting Increment 1B.
+- [ ] **Increment 1B:** Implement `CombatService` + `CombatController` + `VFXController` (3-hit melee combo + starter arcane projectile + object-pooled VFX).
+- [ ] **Increment 1C:** Greybox starting micro-region (*Aethelgard Outpost* + *Whispering Glade*) with 1–2 telegraphed hostile creatures and 2 interactive NPCs.

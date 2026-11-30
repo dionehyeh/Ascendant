@@ -26,6 +26,18 @@ NetworkConstants.CHANNELS = table.freeze({
 		rateLimit = { capacity = 5, refillPerSecond = 2 },
 		description = "Server-to-client structured system notification channel.",
 	},
+	MOVEMENT_INTENT = {
+		name = "MovementIntent",
+		kind = "Event",
+		rateLimit = { capacity = 18, refillPerSecond = 12 },
+		description = "Client-to-server sprint, dodge, and block intent notifications.",
+	},
+	RESOURCE_SYNC = {
+		name = "ResourceSync",
+		kind = "Event",
+		rateLimit = { capacity = 30, refillPerSecond = 20 },
+		description = "Server-to-client authoritative HP, Stamina, and Mana updates.",
+	},
 } :: { [string]: ChannelDefinition })
 
 return table.freeze(NetworkConstants)
