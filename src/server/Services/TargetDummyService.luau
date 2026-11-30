@@ -91,7 +91,7 @@ local function spawnTrainingDummy(parent: Folder, displayName: string, basePos: 
 
 	local torso = createPart(
 		model,
-		"Torso",
+		"DummyBody",
 		Vector3.new(2.2, 2.4, 1.1),
 		rootCFrame,
 		Color3.fromRGB(168, 134, 96),
@@ -131,6 +131,9 @@ local function spawnTrainingDummy(parent: Folder, displayName: string, basePos: 
 	)
 
 	local humanoid = Instance.new("Humanoid")
+	humanoid.RequiresNeck = false
+	humanoid.BreakJointsOnDeath = false
+	humanoid.EvaluateStateMachine = false
 	humanoid.MaxHealth = DUMMY_CFG.MAX_HEALTH
 	humanoid.Health = DUMMY_CFG.MAX_HEALTH
 	humanoid.WalkSpeed = 0
@@ -304,6 +307,7 @@ function TargetDummyService:Init()
 end
 
 function TargetDummyService:Start()
+	print(`[TargetDummyService] Spawned {#dummies} Training Dolls + Sparring Totem`)
 	RunService.Heartbeat:Connect(function(dt: number)
 		local now = os.clock()
 		for _, entry in ipairs(dummies) do

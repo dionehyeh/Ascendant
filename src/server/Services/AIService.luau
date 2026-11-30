@@ -60,7 +60,7 @@ local CREATURE_SPECS: { CreatureSpec } = {
 		name = "Ash-Horn Boar",
 		kind = "Boar",
 		level = 2,
-		spawnPos = Vector3.new(-13, 0, -64),
+		spawnPos = Vector3.new(-10, 0, -54),
 		maxHealth = 120,
 		moveSpeed = 12,
 		aggroRadius = 28,
@@ -232,6 +232,9 @@ local function buildCreatureModel(parent: Folder, spec: CreatureSpec): CreatureI
 	end
 
 	local humanoid = Instance.new("Humanoid")
+	humanoid.RequiresNeck = false
+	humanoid.BreakJointsOnDeath = false
+	humanoid.EvaluateStateMachine = false
 	humanoid.MaxHealth = spec.maxHealth
 	humanoid.Health = spec.maxHealth
 	humanoid.WalkSpeed = 0
@@ -388,6 +391,7 @@ function AIService:Init()
 end
 
 function AIService:Start()
+	print(`[AIService] Spawned {#creatures} Whispering Glade creatures`)
 	RunService.Heartbeat:Connect(function(dt: number)
 		local now = os.clock()
 		for _, entry in ipairs(creatures) do

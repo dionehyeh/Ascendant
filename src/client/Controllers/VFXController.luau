@@ -142,20 +142,27 @@ local function playMeleeSlash(payload: CombatFeedbackPayload)
 		Color3.fromRGB(115, 245, 215),
 		Color3.fromRGB(255, 208, 92),
 	}
-	local tiltAngle = if step == 2 then math.rad(-25) elseif step == 3 then math.rad(0) else math.rad(25)
+	local tiltAngle = if step == 2 then math.rad(-28) elseif step == 3 then math.rad(0) else math.rad(28)
 
 	part.Shape = Enum.PartType.Block
 	part.Color = slashColors[step] or slashColors[1]
-	part.Size = Vector3.new(4.2, 0.22, 1.4)
-	part.Transparency = 0.15
+	part.Size = Vector3.new(5.2, 0.35, 1.8)
+	part.Transparency = 0.05
 	part.CFrame = CFrame.lookAt(payload.origin, payload.origin + payload.direction) * CFrame.Angles(0, 0, tiltAngle)
 
-	TweenService:Create(part, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = Vector3.new(6.4, 0.08, 2.2),
+	local light = Instance.new("PointLight")
+	light.Color = part.Color
+	light.Range = 12
+	light.Brightness = 2
+	light.Parent = part
+
+	TweenService:Create(part, TweenInfo.new(0.20, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(8.2, 0.12, 2.8),
 		Transparency = 1,
 	}):Play()
 
-	task.delay(0.2, function()
+	task.delay(0.22, function()
+		light:Destroy()
 		returnPart(part)
 	end)
 end
@@ -164,21 +171,28 @@ local function playArcaneBolt(payload: CombatFeedbackPayload)
 	if not payload.origin or not payload.direction then
 		return
 	end
-	local travelTime = math.max(0.06, payload.duration or 0.4)
+	local travelTime = math.max(0.08, payload.duration or 0.45)
 	local distance = payload.radius or 50
 
 	local part = borrowPart()
 	part.Shape = Enum.PartType.Ball
-	part.Color = Color3.fromRGB(92, 185, 255)
-	part.Size = Vector3.new(1.5, 1.5, 1.5)
-	part.Transparency = 0.05
+	part.Color = Color3.fromRGB(92, 198, 255)
+	part.Size = Vector3.new(2.2, 2.2, 2.2)
+	part.Transparency = 0
 	part.CFrame = CFrame.new(payload.origin)
+
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(92, 198, 255)
+	light.Range = 16
+	light.Brightness = 2.5
+	light.Parent = part
 
 	local endPos = payload.origin + payload.direction * distance
 	TweenService:Create(part, TweenInfo.new(travelTime, Enum.EasingStyle.Linear), { CFrame = CFrame.new(endPos) })
 		:Play()
 
-	task.delay(travelTime + 0.02, function()
+	task.delay(travelTime + 0.03, function()
+		light:Destroy()
 		returnPart(part)
 	end)
 end

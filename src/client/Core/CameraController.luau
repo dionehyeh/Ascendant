@@ -26,7 +26,33 @@ local CameraController = {
 
 local localPlayer = Players.LocalPlayer
 local lockedTarget: Model? = nil
+local lockHighlight: Highlight? = nil
 local currentFov = MovementConstants.CAMERA.DEFAULT_FOV
+
+local function setLockedTarget(newTarget: Model?)
+	lockedTarget = newTarget
+	if not lockHighlight then
+		local hl = Instance.new("Highlight")
+		hl.Name = "LockOnHighlight"
+		hl.FillColor = Color3.fromRGB(92, 225, 255)
+		hl.OutlineColor = Color3.fromRGB(168, 245, 255)
+		hl.FillTransparency = 0.75
+		hl.OutlineTransparency = 0
+		hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		lockHighlight = hl
+	end
+
+	local hl = lockHighlight :: Highlight
+	if newTarget then
+		hl.Adornee = newTarget
+		hl.Parent = newTarget
+		hl.Enabled = true
+	else
+		hl.Enabled = false
+		hl.Adornee = nil
+		hl.Parent = nil
+	end
+end
 
 local function getRootPart(model: Model?): BasePart?
 	if not model then
@@ -98,9 +124,9 @@ function CameraController:Init()
 			return
 		end
 		if lockedTarget then
-			lockedTarget = nil
+			setLockedTarget(nil)
 		else
-			lockedTarget = findBestLockTarget()
+			setLockedTarget(findBestLockTarget())
 		end
 	end)
 end
@@ -126,7 +152,7 @@ function CameraController:Start()
 		if lockedTarget then
 			local myRoot = getRootPart(character)
 			if not myRoot or not isValidTarget(lockedTarget, myRoot.Position) then
-				lockedTarget = nil
+				setLockedTarget(nil)
 				return
 			end
 
