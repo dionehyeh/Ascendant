@@ -109,7 +109,7 @@ local NPC_SPECS: { NPCSpec } = {
 				return {
 					{
 						speaker = "Warden Veylan",
-						text = "Head North through the rune gate and defeat 3 creatures in Whispering Glade. Press 1 anytime to drink a Healing Draught.",
+						text = "Head North through the rune gate and defeat 3 creatures in Whispering Glade. Press H anytime to drink a Healing Draught, or 1–4 for skills.",
 					},
 				}
 			elseif status == "ReadyToTurnIn" then

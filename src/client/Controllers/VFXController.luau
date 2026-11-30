@@ -16,6 +16,7 @@ local NetworkConstants = require(Shared.Constants.NetworkConstants)
 
 local NetworkClient = require(script.Parent.Parent.Core.NetworkClient)
 local HapticController = require(script.Parent.Parent.Core.HapticController)
+local CameraController = require(script.Parent.Parent.Core.CameraController)
 
 type CombatFeedbackPayload = CombatTypes.CombatFeedbackPayload
 
@@ -25,7 +26,7 @@ local INITIAL_TEXT_POOL_SIZE = 16
 
 local VFXController = {
 	Name = "VFXController",
-	Dependencies = { "NetworkClient", "HapticController" },
+	Dependencies = { "NetworkClient", "HapticController", "CameraController" },
 }
 
 local localPlayer = Players.LocalPlayer
@@ -235,11 +236,68 @@ local function playGroundRing(position: Vector3, radius: number, color: Color3, 
 	end)
 end
 
+local function playSkillWave(payload: CombatFeedbackPayload)
+	if not payload.origin or not payload.direction then
+		return
+	end
+	local color = payload.color or Color3.fromRGB(255, 118, 56)
+	local range = payload.radius or 12
+
+	local part = borrowPart()
+	part.Shape = Enum.PartType.Block
+	part.Color = color
+	part.Size = Vector3.new(6.5, 0.45, 2.2)
+	part.Transparency = 0.08
+	part.CFrame = CFrame.lookAt(payload.origin, payload.origin + payload.direction)
+
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = 16
+	light.Brightness = 2.4
+	light.Parent = part
+
+	local endCF =
+		CFrame.lookAt(payload.origin + payload.direction * (range * 0.65), payload.origin + payload.direction * range)
+	TweenService:Create(part, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		CFrame = endCF,
+		Size = Vector3.new(13.5, 0.16, 4.2),
+		Transparency = 1,
+	}):Play()
+
+	task.delay(0.30, function()
+		light:Destroy()
+		returnPart(part)
+	end)
+end
+
 local function handleFeedback(payload: CombatFeedbackPayload)
 	if payload.kind == "MeleeSwing" then
 		playMeleeSlash(payload)
 	elseif payload.kind == "BoltCast" then
 		playArcaneBolt(payload)
+	elseif payload.kind == "SkillWave" then
+		playSkillWave(payload)
+		if payload.attackerUserId == localPlayer.UserId then
+			CameraController.Shake(0.25, 0.12)
+		end
+	elseif payload.kind == "HealPulse" then
+		if payload.position then
+			local healColor = payload.color or Color3.fromRGB(255, 224, 118)
+			playGroundRing(payload.position - Vector3.new(0, 2.2, 0), payload.radius or 7, healColor, 0.45, 0.2)
+			playImpactBurst(payload.position, healColor, 1.4, 4.5, 0.35)
+			spawnFloatingText(
+				payload.position + Vector3.new(0, 2, 0),
+				`+{math.floor(payload.damage or 0)} HP`,
+				healColor,
+				22
+			)
+		end
+	elseif payload.kind == "BurnTick" then
+		if payload.position then
+			local burnColor = Color3.fromRGB(255, 128, 48)
+			playImpactBurst(payload.position, burnColor, 0.5, 2.0, 0.18)
+			spawnFloatingText(payload.position, `-{math.floor(payload.damage or 0)} BURN`, burnColor, 17)
+		end
 	elseif payload.kind == "Hit" then
 		if payload.position then
 			local isSelfHit = payload.targetUserId == localPlayer.UserId
@@ -249,8 +307,10 @@ local function handleFeedback(payload: CombatFeedbackPayload)
 		end
 		if payload.attackerUserId == localPlayer.UserId then
 			HapticController.Trigger("Hit")
+			CameraController.Shake(0.20, 0.09)
 		elseif payload.targetUserId == localPlayer.UserId then
 			HapticController.Trigger("Damaged")
+			CameraController.Shake(0.45, 0.16)
 		end
 	elseif payload.kind == "Blocked" then
 		if payload.position then
@@ -264,6 +324,7 @@ local function handleFeedback(payload: CombatFeedbackPayload)
 		end
 		if payload.targetUserId == localPlayer.UserId then
 			HapticController.Trigger("Block")
+			CameraController.Shake(0.22, 0.10)
 		end
 	elseif payload.kind == "Parried" then
 		if payload.position then
@@ -272,6 +333,7 @@ local function handleFeedback(payload: CombatFeedbackPayload)
 		end
 		if payload.targetUserId == localPlayer.UserId then
 			HapticController.Trigger("Parry")
+			CameraController.Shake(0.32, 0.14)
 		end
 	elseif payload.kind == "Dodged" then
 		if payload.position then
@@ -289,7 +351,13 @@ local function handleFeedback(payload: CombatFeedbackPayload)
 		end
 	elseif payload.kind == "TotemPulse" then
 		if payload.position then
-			playGroundRing(payload.position, (payload.radius or 16) * 1.05, Color3.fromRGB(255, 165, 92), 0.28, 0.4)
+			playGroundRing(
+				payload.position,
+				(payload.radius or 16) * 1.05,
+				payload.color or Color3.fromRGB(255, 165, 92),
+				0.28,
+				0.4
+			)
 		end
 	end
 end

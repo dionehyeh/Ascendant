@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local AssetResolver = require(Shared.Utils.AssetResolver)
 local CombatConstants = require(Shared.Constants.CombatConstants)
 local MovementConstants = require(Shared.Constants.MovementConstants)
 local NetworkConstants = require(Shared.Constants.NetworkConstants)
@@ -20,11 +21,12 @@ local NetworkRouter = require(script.Parent.Parent.Core.NetworkRouter)
 local GroundFinder = require(script.Parent.Parent.Core.GroundFinder)
 local CombatService = require(script.Parent.CombatService)
 
-type CreatureKind = "Boar" | "Wisp"
+type CreatureKind = "Boar" | "Wisp" | "Boss"
 type AIState = "Idle" | "Chase" | "Windup" | "Cooldown" | "Dead"
 
 type CreatureSpec = {
 	name: string,
+	assetName: string,
 	kind: CreatureKind,
 	level: number,
 	forwardOffset: number,
@@ -50,6 +52,8 @@ type CreatureInstance = {
 	humanoid: Humanoid,
 	hpFill: Frame,
 	hpLabel: TextLabel,
+	phaseTwoActive: boolean,
+	corePart: Part?,
 	state: AIState,
 	stateEndsAt: number,
 	targetPos: Vector3,
@@ -61,6 +65,7 @@ local FEEDBACK_CHANNEL = NetworkConstants.CHANNELS.COMBAT_FEEDBACK.name
 local CREATURE_SPECS: { CreatureSpec } = {
 	{
 		name = "Ash-Horn Boar",
+		assetName = "AshHornBoar",
 		kind = "Boar",
 		level = 2,
 		forwardOffset = 44,
@@ -79,6 +84,7 @@ local CREATURE_SPECS: { CreatureSpec } = {
 	},
 	{
 		name = "Ash-Horn Boar",
+		assetName = "AshHornBoar",
 		kind = "Boar",
 		level = 2,
 		forwardOffset = 52,
@@ -97,6 +103,7 @@ local CREATURE_SPECS: { CreatureSpec } = {
 	},
 	{
 		name = "Rift Wisp",
+		assetName = "RiftWisp",
 		kind = "Wisp",
 		level = 3,
 		forwardOffset = 62,
@@ -111,6 +118,25 @@ local CREATURE_SPECS: { CreatureSpec } = {
 		cooldownSeconds = 2.5,
 		xpReward = 75,
 		crownsReward = 28,
+		dropItemId = "rift_shard",
+	},
+	{
+		name = "Aethel-Drakon [BOSS]",
+		assetName = "RiftSentinelBoss",
+		kind = "Boss",
+		level = 6,
+		forwardOffset = 78,
+		rightOffset = 0,
+		maxHealth = 450,
+		moveSpeed = 9,
+		aggroRadius = 36,
+		attackRange = 12,
+		attackRadius = 12,
+		attackDamage = 24,
+		windupSeconds = 1.05,
+		cooldownSeconds = 2.4,
+		xpReward = 240,
+		crownsReward = 95,
 		dropItemId = "rift_shard",
 	},
 }
@@ -160,82 +186,178 @@ local function setVisualVisible(entry: CreatureInstance, visible: boolean)
 	end
 end
 
+local function getCreatureRootHeight(kind: CreatureKind): number
+	if kind == "Wisp" then
+		return 3.5
+	elseif kind == "Boss" then
+		return 4.0
+	end
+	return 2.0
+end
+
 local function buildCreatureModel(parent: Folder, spec: CreatureSpec): CreatureInstance
-	local model = Instance.new("Model")
+	local spawnPos = GroundFinder.SnapToGround(GroundFinder.BuildRelativeOffset(spec.forwardOffset, spec.rightOffset))
+	local rootHeight = getCreatureRootHeight(spec.kind)
+	local baseCFrame = CFrame.new(spawnPos + Vector3.new(0, rootHeight, 0))
+
+	local customModel = AssetResolver.TryCloneModel("Enemies", spec.assetName)
+	local model = customModel or Instance.new("Model")
 	model.Name = `Lv.{spec.level} {spec.name}`
 
-	local spawnPos = GroundFinder.SnapToGround(GroundFinder.BuildRelativeOffset(spec.forwardOffset, spec.rightOffset))
-	local rootHeight = if spec.kind == "Wisp" then 3.5 else 2.0
-	local baseCFrame = CFrame.new(spawnPos + Vector3.new(0, rootHeight, 0))
-	local root = makePart(
-		model,
-		"HumanoidRootPart",
-		Vector3.new(3, 2.6, 4),
-		baseCFrame,
-		Color3.new(1, 1, 1),
-		Enum.Material.SmoothPlastic
-	)
-	root.Transparency = 1
-
+	local root: Part
 	local adornee: Part
-	if spec.kind == "Boar" then
-		adornee = makePart(
-			model,
-			"Body",
-			Vector3.new(2.8, 2.2, 4.2),
-			baseCFrame,
-			Color3.fromRGB(76, 54, 48),
-			Enum.Material.Slate
-		)
-		makePart(
-			model,
-			"Head",
-			Vector3.new(2.0, 1.8, 1.8),
-			baseCFrame * CFrame.new(0, 0.2, -2.5),
-			Color3.fromRGB(58, 42, 38),
-			Enum.Material.Slate
-		)
-		makePart(
-			model,
-			"HornLeft",
-			Vector3.new(0.4, 0.4, 1.4),
-			baseCFrame * CFrame.new(-0.8, 0.4, -3.5),
-			Color3.fromRGB(255, 110, 78),
-			Enum.Material.Neon
-		)
-		makePart(
-			model,
-			"HornRight",
-			Vector3.new(0.4, 0.4, 1.4),
-			baseCFrame * CFrame.new(0.8, 0.4, -3.5),
-			Color3.fromRGB(255, 110, 78),
-			Enum.Material.Neon
-		)
+	local corePart: Part? = nil
+
+	if customModel then
+		local existingRoot = model.PrimaryPart or model:FindFirstChild("HumanoidRootPart")
+		if existingRoot and existingRoot:IsA("Part") then
+			root = existingRoot
+		else
+			root = makePart(
+				model,
+				"HumanoidRootPart",
+				Vector3.new(3, 3, 3),
+				baseCFrame,
+				Color3.new(1, 1, 1),
+				Enum.Material.SmoothPlastic
+			)
+			root.Transparency = 1
+			model.PrimaryPart = root
+		end
+		for _, desc in ipairs(model:GetDescendants()) do
+			if desc:IsA("BasePart") then
+				desc.Anchored = true
+			end
+		end
+		adornee = root
+		model:PivotTo(baseCFrame)
 	else
-		adornee = makePart(
+		root = makePart(
 			model,
-			"Core",
-			Vector3.new(2.2, 2.2, 2.2),
-			baseCFrame * CFrame.Angles(math.rad(45), math.rad(45), 0),
-			Color3.fromRGB(168, 92, 255),
-			Enum.Material.Neon
+			"HumanoidRootPart",
+			Vector3.new(3, 2.6, 4),
+			baseCFrame,
+			Color3.new(1, 1, 1),
+			Enum.Material.SmoothPlastic
 		)
-		makePart(
-			model,
-			"ShardLeft",
-			Vector3.new(0.7, 1.5, 0.7),
-			baseCFrame * CFrame.new(-1.8, 0.4, 0),
-			Color3.fromRGB(115, 225, 255),
-			Enum.Material.Neon
-		)
-		makePart(
-			model,
-			"ShardRight",
-			Vector3.new(0.7, 1.5, 0.7),
-			baseCFrame * CFrame.new(1.8, 0.4, 0),
-			Color3.fromRGB(115, 225, 255),
-			Enum.Material.Neon
-		)
+		root.Transparency = 1
+
+		if spec.kind == "Boar" then
+			adornee = makePart(
+				model,
+				"Body",
+				Vector3.new(2.8, 2.2, 4.2),
+				baseCFrame,
+				Color3.fromRGB(76, 54, 48),
+				Enum.Material.Slate
+			)
+			makePart(
+				model,
+				"Head",
+				Vector3.new(2.0, 1.8, 1.8),
+				baseCFrame * CFrame.new(0, 0.2, -2.5),
+				Color3.fromRGB(58, 42, 38),
+				Enum.Material.Slate
+			)
+			makePart(
+				model,
+				"HornLeft",
+				Vector3.new(0.4, 0.4, 1.4),
+				baseCFrame * CFrame.new(-0.8, 0.4, -3.5),
+				Color3.fromRGB(255, 110, 78),
+				Enum.Material.Neon
+			)
+			makePart(
+				model,
+				"HornRight",
+				Vector3.new(0.4, 0.4, 1.4),
+				baseCFrame * CFrame.new(0.8, 0.4, -3.5),
+				Color3.fromRGB(255, 110, 78),
+				Enum.Material.Neon
+			)
+		elseif spec.kind == "Boss" then
+			adornee = makePart(
+				model,
+				"SentinelBody",
+				Vector3.new(4.2, 5.0, 2.6),
+				baseCFrame,
+				Color3.fromRGB(36, 32, 48),
+				Enum.Material.Granite
+			)
+			corePart = makePart(
+				model,
+				"SentinelCore",
+				Vector3.new(1.6, 1.6, 2.9),
+				baseCFrame * CFrame.new(0, 0.4, 0),
+				Color3.fromRGB(168, 86, 255),
+				Enum.Material.Neon
+			)
+			makePart(
+				model,
+				"SentinelHelm",
+				Vector3.new(2.4, 2.2, 2.4),
+				baseCFrame * CFrame.new(0, 3.6, 0),
+				Color3.fromRGB(48, 44, 64),
+				Enum.Material.Granite
+			)
+			makePart(
+				model,
+				"CrownLeft",
+				Vector3.new(0.6, 2.2, 0.6),
+				baseCFrame * CFrame.new(-1.2, 4.9, 0) * CFrame.Angles(0, 0, math.rad(18)),
+				Color3.fromRGB(220, 96, 255),
+				Enum.Material.Neon
+			)
+			makePart(
+				model,
+				"CrownRight",
+				Vector3.new(0.6, 2.2, 0.6),
+				baseCFrame * CFrame.new(1.2, 4.9, 0) * CFrame.Angles(0, 0, math.rad(-18)),
+				Color3.fromRGB(220, 96, 255),
+				Enum.Material.Neon
+			)
+			makePart(
+				model,
+				"PauldronLeft",
+				Vector3.new(2.0, 2.0, 2.4),
+				baseCFrame * CFrame.new(-3.0, 1.6, 0),
+				Color3.fromRGB(64, 58, 82),
+				Enum.Material.Slate
+			)
+			makePart(
+				model,
+				"PauldronRight",
+				Vector3.new(2.0, 2.0, 2.4),
+				baseCFrame * CFrame.new(3.0, 1.6, 0),
+				Color3.fromRGB(64, 58, 82),
+				Enum.Material.Slate
+			)
+		else
+			adornee = makePart(
+				model,
+				"Core",
+				Vector3.new(2.2, 2.2, 2.2),
+				baseCFrame * CFrame.Angles(math.rad(45), math.rad(45), 0),
+				Color3.fromRGB(168, 92, 255),
+				Enum.Material.Neon
+			)
+			makePart(
+				model,
+				"ShardLeft",
+				Vector3.new(0.7, 1.5, 0.7),
+				baseCFrame * CFrame.new(-1.8, 0.4, 0),
+				Color3.fromRGB(115, 225, 255),
+				Enum.Material.Neon
+			)
+			makePart(
+				model,
+				"ShardRight",
+				Vector3.new(0.7, 1.5, 0.7),
+				baseCFrame * CFrame.new(1.8, 0.4, 0),
+				Color3.fromRGB(115, 225, 255),
+				Enum.Material.Neon
+			)
+		end
 	end
 
 	local humanoid = Instance.new("Humanoid")
@@ -324,6 +446,8 @@ local function buildCreatureModel(parent: Folder, spec: CreatureSpec): CreatureI
 		humanoid = humanoid,
 		hpFill = hpFill,
 		hpLabel = hpLabel,
+		phaseTwoActive = false,
+		corePart = corePart,
 		state = "Idle",
 		stateEndsAt = 0,
 		targetPos = spawnPos,
@@ -335,9 +459,19 @@ local function buildCreatureModel(parent: Folder, spec: CreatureSpec): CreatureI
 
 	humanoid.HealthChanged:Connect(function(newHp: number)
 		updateOverhead(entry)
+		if spec.kind == "Boss" and not entry.phaseTwoActive and newHp > 0 and newHp <= (spec.maxHealth * 0.5) then
+			entry.phaseTwoActive = true
+			if entry.corePart then
+				entry.corePart.Color = Color3.fromRGB(255, 58, 72)
+			end
+			NetworkRouter.FireAllClients(NetworkConstants.CHANNELS.SYSTEM_NOTICE.name, {
+				title = "BOSS PHASE 2",
+				message = "Aethel-Drakon unleashes Rift Surge!",
+			})
+		end
 		if newHp <= 0 and entry.state ~= "Dead" then
 			entry.state = "Dead"
-			entry.respawnAt = os.clock() + 8.0
+			entry.respawnAt = os.clock() + (if spec.kind == "Boss" then 14.0 else 8.0)
 			setVisualVisible(entry, false)
 			CollectionService:RemoveTag(model, CombatConstants.TAGS.COMBAT_TARGET)
 			CollectionService:RemoveTag(model, MovementConstants.TAGS.LOCKABLE_TARGET)
@@ -378,10 +512,11 @@ local function steerTowards(entry: CreatureInstance, goalPos: Vector3, dt: numbe
 		return
 	end
 
-	local step = math.min(dist, entry.spec.moveSpeed * dt)
+	local speed = if entry.phaseTwoActive then entry.spec.moveSpeed * 1.45 else entry.spec.moveSpeed
+	local step = math.min(dist, speed * dt)
 	local nextXZ = currentPos + delta.Unit * step
 	local ground = GroundFinder.SnapToGround(nextXZ)
-	local rootHeight = if entry.spec.kind == "Wisp" then 3.5 else 2.0
+	local rootHeight = getCreatureRootHeight(entry.spec.kind)
 	local nextPos = Vector3.new(nextXZ.X, ground.Y + rootHeight, nextXZ.Z)
 	local lookGoal = Vector3.new(flatGoal.X, nextPos.Y, flatGoal.Z)
 	local nextCFrame = CFrame.lookAt(nextPos, lookGoal)
@@ -410,8 +545,12 @@ function AIService:Start()
 			if entry.state == "Dead" then
 				if now >= entry.respawnAt then
 					entry.state = "Idle"
+					entry.phaseTwoActive = false
+					if entry.corePart then
+						entry.corePart.Color = Color3.fromRGB(168, 86, 255)
+					end
 					entry.humanoid.Health = entry.spec.maxHealth
-					local rootHeight = if entry.spec.kind == "Wisp" then 3.5 else 2.0
+					local rootHeight = getCreatureRootHeight(entry.spec.kind)
 					entry.model:PivotTo(CFrame.new(entry.spawnPos + Vector3.new(0, rootHeight, 0)))
 					setVisualVisible(entry, true)
 					updateOverhead(entry)
@@ -421,14 +560,19 @@ function AIService:Start()
 			elseif entry.state == "Windup" then
 				if now >= entry.stateEndsAt then
 					local strikePos = GroundFinder.SnapToGround(entry.targetPos) + Vector3.new(0, 0.15, 0)
+					local radius = if entry.phaseTwoActive then entry.spec.attackRadius + 4 else entry.spec.attackRadius
+					local damage = if entry.phaseTwoActive then entry.spec.attackDamage + 8 else entry.spec.attackDamage
+					local cd = if entry.phaseTwoActive
+						then entry.spec.cooldownSeconds * 0.65
+						else entry.spec.cooldownSeconds
 					NetworkRouter.FireAllClients(FEEDBACK_CHANNEL, {
 						kind = "TotemPulse",
 						position = strikePos,
-						radius = entry.spec.attackRadius,
+						radius = radius,
 					})
-					CombatService.ApplyAreaAttackOnPlayers(strikePos, entry.spec.attackRadius, entry.spec.attackDamage)
+					CombatService.ApplyAreaAttackOnPlayers(strikePos, radius, damage)
 					entry.state = "Cooldown"
-					entry.stateEndsAt = now + entry.spec.cooldownSeconds
+					entry.stateEndsAt = now + cd
 				end
 			elseif entry.state == "Cooldown" then
 				if now >= entry.stateEndsAt then
@@ -440,14 +584,20 @@ function AIService:Start()
 					local dist = (Vector3.new(playerPos.X, entry.root.Position.Y, playerPos.Z) - entry.root.Position).Magnitude
 					if dist <= entry.spec.attackRange then
 						entry.state = "Windup"
-						entry.stateEndsAt = now + entry.spec.windupSeconds
+						local windup = if entry.phaseTwoActive
+							then entry.spec.windupSeconds * 0.8
+							else entry.spec.windupSeconds
+						local radius = if entry.phaseTwoActive
+							then entry.spec.attackRadius + 4
+							else entry.spec.attackRadius
+						entry.stateEndsAt = now + windup
 						entry.targetPos = if entry.spec.kind == "Wisp" then playerPos else entry.root.Position
 						local telegraphPos = GroundFinder.SnapToGround(entry.targetPos) + Vector3.new(0, 0.15, 0)
 						NetworkRouter.FireAllClients(FEEDBACK_CHANNEL, {
 							kind = "TotemTelegraph",
 							position = telegraphPos,
-							radius = entry.spec.attackRadius,
-							duration = entry.spec.windupSeconds,
+							radius = radius,
+							duration = windup,
 						})
 					else
 						entry.state = "Chase"

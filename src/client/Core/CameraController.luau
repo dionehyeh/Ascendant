@@ -34,6 +34,8 @@ local lockedTarget: Model? = nil
 local lockHighlight: Highlight? = nil
 local currentFov = MovementConstants.CAMERA.DEFAULT_FOV
 local currentOffset = Vector3.new(1.2, 0.5, 0)
+local shakeIntensity = 0
+local shakeEndsAt = 0
 
 local function applyViewModeSettings(mode: ViewMode)
 	viewMode = mode
@@ -150,6 +152,11 @@ function CameraController.ToggleViewMode()
 	end
 end
 
+function CameraController.Shake(intensity: number, duration: number)
+	shakeIntensity = math.max(shakeIntensity, math.clamp(intensity, 0, 1.5))
+	shakeEndsAt = math.max(shakeEndsAt, os.clock() + math.max(0.05, duration))
+end
+
 function CameraController:Init()
 	applyViewModeSettings("TPS")
 
@@ -198,7 +205,14 @@ function CameraController:Start()
 			if humanoid then
 				local desiredOffset = if viewMode == "FPS" then Vector3.new(0, 0.1, -0.35) else Vector3.new(1.2, 0.5, 0)
 				currentOffset = currentOffset:Lerp(desiredOffset, math.clamp(dt * 12, 0, 1))
-				humanoid.CameraOffset = currentOffset
+				local shakeVec = Vector3.zero
+				if os.clock() < shakeEndsAt and shakeIntensity > 0.01 then
+					shakeVec =
+						Vector3.new((math.random() - 0.5) * shakeIntensity, (math.random() - 0.5) * shakeIntensity, 0)
+				else
+					shakeIntensity = 0
+				end
+				humanoid.CameraOffset = currentOffset + shakeVec
 			end
 
 			if viewMode == "FPS" then
