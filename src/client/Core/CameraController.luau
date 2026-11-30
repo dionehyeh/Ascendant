@@ -1,8 +1,9 @@
 --!strict
 --[[
 	CameraController
-	Action-RPG camera adjustments (sprint FOV response and optional lock-on targeting
-	against CollectionService-tagged LockableTarget models).
+	Action-RPG camera supporting smooth toggling between TPS (over-the-shoulder)
+	and FPS (LockFirstPerson) via V / Gamepad DPadUp, sprint/dodge FOV kicks,
+	first-person blade visibility, and LockableTarget lock-on highlights.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -14,19 +15,64 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CombatTypes = require(Shared.Types.CombatTypes)
 local MovementConstants = require(Shared.Constants.MovementConstants)
+local Signal = require(Shared.Utils.Signal)
 
 local InputController = require(script.Parent.InputController)
 
+export type ViewMode = "TPS" | "FPS"
 type InputAction = CombatTypes.InputAction
 
 local CameraController = {
 	Name = "CameraController",
 	Dependencies = { "InputController" },
+	ViewModeChanged = Signal.new() :: Signal.Signal<ViewMode>,
 }
 
 local localPlayer = Players.LocalPlayer
+local viewMode: ViewMode = "TPS"
 local lockedTarget: Model? = nil
+local lockHighlight: Highlight? = nil
 local currentFov = MovementConstants.CAMERA.DEFAULT_FOV
+local currentOffset = Vector3.new(1.2, 0.5, 0)
+
+local function applyViewModeSettings(mode: ViewMode)
+	viewMode = mode
+	if mode == "FPS" then
+		localPlayer.CameraMode = Enum.CameraMode.LockFirstPerson
+		localPlayer.CameraMinZoomDistance = 0.5
+		localPlayer.CameraMaxZoomDistance = 0.5
+	else
+		localPlayer.CameraMode = Enum.CameraMode.Classic
+		localPlayer.CameraMinZoomDistance = 6
+		localPlayer.CameraMaxZoomDistance = 20
+	end
+	CameraController.ViewModeChanged:Fire(mode)
+end
+
+local function setLockedTarget(newTarget: Model?)
+	lockedTarget = newTarget
+	if not lockHighlight then
+		local hl = Instance.new("Highlight")
+		hl.Name = "LockOnHighlight"
+		hl.FillColor = Color3.fromRGB(92, 225, 255)
+		hl.OutlineColor = Color3.fromRGB(168, 245, 255)
+		hl.FillTransparency = 0.75
+		hl.OutlineTransparency = 0
+		hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		lockHighlight = hl
+	end
+
+	local hl = lockHighlight :: Highlight
+	if newTarget then
+		hl.Adornee = newTarget
+		hl.Parent = newTarget
+		hl.Enabled = true
+	else
+		hl.Enabled = false
+		hl.Adornee = nil
+		hl.Parent = nil
+	end
+end
 
 local function getRootPart(model: Model?): BasePart?
 	if not model then
@@ -92,15 +138,30 @@ function CameraController.GetLockedTarget(): Model?
 	return lockedTarget
 end
 
+function CameraController.GetViewMode(): ViewMode
+	return viewMode
+end
+
+function CameraController.ToggleViewMode()
+	if viewMode == "TPS" then
+		applyViewModeSettings("FPS")
+	else
+		applyViewModeSettings("TPS")
+	end
+end
+
 function CameraController:Init()
+	applyViewModeSettings("TPS")
+
 	InputController.ActionBegan:Connect(function(action: InputAction)
-		if action ~= "LockOn" then
-			return
-		end
-		if lockedTarget then
-			lockedTarget = nil
-		else
-			lockedTarget = findBestLockTarget()
+		if action == "LockOn" then
+			if lockedTarget then
+				setLockedTarget(nil)
+			else
+				setLockedTarget(findBestLockTarget())
+			end
+		elseif action == "ToggleView" then
+			CameraController.ToggleViewMode()
 		end
 	end)
 end
@@ -115,18 +176,47 @@ function CameraController:Start()
 		local character = localPlayer.Character
 		local isSprinting = character ~= nil
 			and character:GetAttribute(MovementConstants.ATTRIBUTES.IS_SPRINTING) == true
-		local targetFov = if isSprinting
-			then MovementConstants.CAMERA.SPRINT_FOV
+		local isDodging = character ~= nil and character:GetAttribute(MovementConstants.ATTRIBUTES.IS_DODGING) == true
+
+		local baseFov = if viewMode == "FPS"
+			then MovementConstants.CAMERA.DEFAULT_FOV + 4
 			else MovementConstants.CAMERA.DEFAULT_FOV
+		local sprintFov = if viewMode == "FPS"
+			then MovementConstants.CAMERA.SPRINT_FOV + 4
+			else MovementConstants.CAMERA.SPRINT_FOV
+		local targetFov = if isSprinting then sprintFov else baseFov
+		if isDodging then
+			targetFov += 4
+		end
 
 		local alpha = math.clamp(dt * 10, 0, 1)
 		currentFov += (targetFov - currentFov) * alpha
 		camera.FieldOfView = currentFov
 
+		if character then
+			local humanoid = character:FindFirstChildOfClass("Humanoid")
+			if humanoid then
+				local desiredOffset = if viewMode == "FPS" then Vector3.new(0, 0.1, -0.35) else Vector3.new(1.2, 0.5, 0)
+				currentOffset = currentOffset:Lerp(desiredOffset, math.clamp(dt * 12, 0, 1))
+				humanoid.CameraOffset = currentOffset
+			end
+
+			if viewMode == "FPS" then
+				local bladeModel = character:FindFirstChild("AscendantBlade")
+				if bladeModel then
+					for _, part in ipairs(bladeModel:GetDescendants()) do
+						if part:IsA("BasePart") then
+							part.LocalTransparencyModifier = 0
+						end
+					end
+				end
+			end
+		end
+
 		if lockedTarget then
 			local myRoot = getRootPart(character)
 			if not myRoot or not isValidTarget(lockedTarget, myRoot.Position) then
-				lockedTarget = nil
+				setLockedTarget(nil)
 				return
 			end
 

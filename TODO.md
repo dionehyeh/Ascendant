@@ -17,12 +17,24 @@
 
 ---
 
-## Phase 1 — Playable Foundation (In Progress — Increment 1A)
+## Phase 1 — Playable Foundation (Authored — Awaiting Studio Playtest)
 - [x] Design & document Phase 1 vertical slice specs in `docs/systems/combat-and-movement.md` and `docs/regions/aethelgard-outpost.md`.
-- [x] Implement `InputController` supporting Keyboard/Mouse, Gamepad, and Mobile touch controls (Sprint, Dodge, Block, Lock-On).
+- [x] Implement `InputController` supporting Keyboard/Mouse, Gamepad, and Mobile touch controls (Sprint, Dodge, Block, Lock-On, LightAttack, CastPrimary).
+- [x] Implement `HapticController` for Gamepad controller vibrations (`HapticService`).
 - [x] Implement `CameraController` (sprint FOV response + `LockableTarget` lock-on).
 - [x] Implement `ResourceService` + `HUDController` (server-authoritative HP/Stamina/Mana + regen + client HUD).
 - [x] Implement movement abilities: `MovementService` + `MovementController` (Sprint, Dodge-roll with i-frames, Block/Parry state).
-- [ ] Playtest Increment 1A in Roblox Studio (PC + mobile emulator) before starting Increment 1B.
-- [ ] **Increment 1B:** Implement `CombatService` + `CombatController` + `VFXController` (3-hit melee combo + starter arcane projectile + object-pooled VFX).
-- [ ] **Increment 1C:** Greybox starting micro-region (*Aethelgard Outpost* + *Whispering Glade*) with 1–2 telegraphed hostile creatures and 2 interactive NPCs.
+- [x] Implement `CombatService` + `CombatController` + `VFXController` + `TargetDummyService` (3-hit melee combo, Arcane Bolt, pooled VFX, 2 Training Dolls w/ health bars, Sparring Pulse Totem).
+- [x] Greybox starting micro-region (`WorldBuilderService`: *Aethelgard Outpost* + *Whispering Glade*).
+- [x] Add interactive NPCs (`NPCService`: Instructor Kaelen & Warden Veylan) and hostile telegraphed AI creatures (`AIService`: Ash-Horn Boars & Rift Wisp).
+- [ ] Playtest full Phase 1 + Phase 2 vertical slice in Roblox Studio (`Ascendant.rbxl`).
+
+---
+
+## Phase 2 — RPG Foundations (Core Implemented — Expand & Polish)
+- [x] Implement `DataService` with session-locked `DataStoreService` + safe local in-memory fallback.
+- [x] Implement `ProgressionService` + `ProgressionConfig` (XP curve, Level-ups, attribute allocation scaling derived stats).
+- [x] Implement `InventoryService` + `ItemsConfig` (item stacks, weapon/armor equipment swapping, healing consumables, creature drops).
+- [x] Implement `QuestService` + `QuestsConfig` + `RPGUIController` (quest tracking, NPC dialogue, stats/bag/quest panels).
+- [ ] Add pure Luau automated unit tests (`tests/`) for XP math, inventory stacking, and validation guards.
+- [ ] Enable Roblox Studio API Services on published place to verify live DataStore persistence across rejoins.

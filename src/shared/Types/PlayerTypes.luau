@@ -38,6 +38,26 @@ export type ProgressionSnapshot = {
 	unlockedAscensions: { string },
 }
 
+export type EquipmentSlots = {
+	weapon: string?,
+	armor: string?,
+}
+
+export type InventoryItemStack = {
+	itemId: string,
+	quantity: number,
+}
+
+export type QuestProgressRecord = {
+	questId: string,
+	progress: { [string]: number },
+}
+
+export type QuestStateSnapshot = {
+	active: { [string]: QuestProgressRecord },
+	completed: { [string]: boolean },
+}
+
 export type PlayerProfile = {
 	schemaVersion: number,
 	userId: number,
@@ -45,6 +65,9 @@ export type PlayerProfile = {
 	activeAscensionId: string?,
 	activeRegionId: string,
 	progression: ProgressionSnapshot,
+	inventory: { InventoryItemStack },
+	equipped: EquipmentSlots,
+	quests: QuestStateSnapshot,
 	currencies: {
 		crowns: number,
 	},

@@ -19,6 +19,7 @@ local NetworkRouter = require(script.Parent.Parent.Core.NetworkRouter)
 export type ResourceSnapshot = CombatTypes.ResourceSnapshot
 
 type PlayerResourceState = {
+	maxHealth: number,
 	stamina: number,
 	maxStamina: number,
 	mana: number,
@@ -54,7 +55,7 @@ end
 local function buildSnapshot(player: Player, state: PlayerResourceState): ResourceSnapshot
 	local humanoid = getHumanoid(player)
 	local health = if humanoid then humanoid.Health else 0
-	local maxHealth = if humanoid then humanoid.MaxHealth else BASE.MAX_HEALTH
+	local maxHealth = if humanoid then humanoid.MaxHealth else state.maxHealth
 
 	return {
 		health = health,
@@ -103,8 +104,8 @@ local function bindCharacter(player: Player, character: Model)
 
 	local humanoid = character:WaitForChild("Humanoid", 5)
 	if humanoid and humanoid:IsA("Humanoid") then
-		humanoid.MaxHealth = BASE.MAX_HEALTH
-		humanoid.Health = BASE.MAX_HEALTH
+		humanoid.MaxHealth = state.maxHealth
+		humanoid.Health = state.maxHealth
 		state.healthConn = humanoid.HealthChanged:Connect(function()
 			state.dirty = true
 		end)
@@ -115,6 +116,7 @@ end
 
 local function onPlayerAdded(player: Player)
 	local state: PlayerResourceState = {
+		maxHealth = BASE.MAX_HEALTH,
 		stamina = BASE.MAX_STAMINA,
 		maxStamina = BASE.MAX_STAMINA,
 		mana = BASE.MAX_MANA,
@@ -198,7 +200,66 @@ function ResourceService.RestoreMana(player: Player, amount: number)
 	state.dirty = true
 end
 
+function ResourceService.Heal(player: Player, amount: number): boolean
+	local humanoid = getHumanoid(player)
+	if not humanoid or humanoid.Health <= 0 or amount <= 0 then
+		return false
+	end
+	if humanoid.Health >= humanoid.MaxHealth then
+		return false
+	end
+	humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
+	local state = playerStates[player]
+	if state then
+		state.dirty = true
+	end
+	return true
+end
+
+function ResourceService.SetMaxPools(
+	player: Player,
+	maxHealth: number,
+	maxStamina: number,
+	maxMana: number,
+	healToFull: boolean?
+)
+	local state = playerStates[player]
+	if not state then
+		return
+	end
+
+	local prevMaxHealth = state.maxHealth
+	state.maxHealth = math.max(10, maxHealth)
+	state.maxStamina = math.max(10, maxStamina)
+	state.maxMana = math.max(10, maxMana)
+	state.stamina = math.min(state.maxStamina, state.stamina)
+	state.mana = math.min(state.maxMana, state.mana)
+
+	local humanoid = getHumanoid(player)
+	if humanoid and humanoid.Health > 0 then
+		humanoid.MaxHealth = state.maxHealth
+		if healToFull then
+			humanoid.Health = state.maxHealth
+			state.stamina = state.maxStamina
+			state.mana = state.maxMana
+		elseif state.maxHealth > prevMaxHealth then
+			humanoid.Health = math.min(state.maxHealth, humanoid.Health + (state.maxHealth - prevMaxHealth))
+		else
+			humanoid.Health = math.min(state.maxHealth, humanoid.Health)
+		end
+	end
+
+	state.dirty = true
+end
+
 function ResourceService:Init()
+	NetworkRouter.OnEvent(SYNC_CHANNEL, function(player: Player)
+		local state = playerStates[player]
+		if state then
+			syncToClient(player, state, true)
+		end
+	end)
+
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 

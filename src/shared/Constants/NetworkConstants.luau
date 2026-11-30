@@ -38,6 +38,48 @@ NetworkConstants.CHANNELS = table.freeze({
 		rateLimit = { capacity = 30, refillPerSecond = 20 },
 		description = "Server-to-client authoritative HP, Stamina, and Mana updates.",
 	},
+	COMBAT_INTENT = {
+		name = "CombatIntent",
+		kind = "Event",
+		rateLimit = { capacity = 16, refillPerSecond = 8 },
+		description = "Client-to-server light melee and primary spell intent requests.",
+	},
+	COMBAT_FEEDBACK = {
+		name = "CombatFeedback",
+		kind = "Event",
+		rateLimit = { capacity = 40, refillPerSecond = 30 },
+		description = "Server-to-clients compact VFX, hit confirmation, and telegraph cues.",
+	},
+	PROFILE_SYNC = {
+		name = "ProfileSync",
+		kind = "Event",
+		rateLimit = { capacity = 20, refillPerSecond = 10 },
+		description = "Server-to-client snapshot of progression, inventory, equipment, and quests.",
+	},
+	ATTRIBUTE_ALLOCATE = {
+		name = "AttributeAllocate",
+		kind = "Event",
+		rateLimit = { capacity = 12, refillPerSecond = 6 },
+		description = "Client-to-server attribute point allocation request.",
+	},
+	INVENTORY_ACTION = {
+		name = "InventoryAction",
+		kind = "Event",
+		rateLimit = { capacity = 12, refillPerSecond = 6 },
+		description = "Client-to-server equip, unequip, or consume item request.",
+	},
+	QUEST_ACTION = {
+		name = "QuestAction",
+		kind = "Event",
+		rateLimit = { capacity = 10, refillPerSecond = 5 },
+		description = "Client-to-server quest accept or turn-in request.",
+	},
+	NPC_DIALOGUE = {
+		name = "NpcDialogue",
+		kind = "Event",
+		rateLimit = { capacity = 10, refillPerSecond = 5 },
+		description = "Server-to-client structured NPC dialogue trigger.",
+	},
 } :: { [string]: ChannelDefinition })
 
 return table.freeze(NetworkConstants)
