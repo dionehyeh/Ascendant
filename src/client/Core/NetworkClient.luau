@@ -42,13 +42,12 @@ end
 
 function NetworkClient.FireServer(channelName: string, ...: unknown)
 	local remote = requireRemote(channelName)
-	if remote:IsA("RemoteEvent") then
-		remote:FireServer(...)
-	elseif remote:IsA("UnreliableRemoteEvent") then
-		remote:FireServer(...)
-	else
-		error(`[NetworkClient] Channel '{channelName}' cannot FireServer`)
-	end
+	assert(
+		remote:IsA("RemoteEvent") or remote:IsA("UnreliableRemoteEvent"),
+		`[NetworkClient] Channel '{channelName}' cannot FireServer`
+	)
+	local eventRemote = remote :: RemoteEvent
+	eventRemote:FireServer(...)
 end
 
 function NetworkClient.InvokeServer(channelName: string, ...: unknown): ...unknown
