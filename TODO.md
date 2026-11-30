@@ -37,4 +37,14 @@
 - [x] Implement `InventoryService` + `ItemsConfig` (item stacks, weapon/armor equipment swapping, healing consumables, creature drops).
 - [x] Implement `QuestService` + `QuestsConfig` + `RPGUIController` (quest tracking, NPC dialogue, stats/bag/quest panels).
 - [ ] Add pure Luau automated unit tests (`tests/`) for XP math, inventory stacking, and validation guards.
-- [ ] Enable Roblox Studio API Services on published place to verify live DataStore persistence across rejoins.
+- [x] Enable Roblox Studio API Services on published place (or use local in-memory fallback cleanly).
+
+---
+
+## Phase 3 — Combat Depth, Magic, AI & Dungeons (In Progress — 3A)
+- [x] Implement data-driven `SkillsConfig` and 4-slot Skill Bar (`Arcane Bolt`, `Ember Cleave` + Burn DoT, `Tempest Surge`, `Sanctuary Mend`).
+- [x] Implement `combatMasteries` progression scaling for `Swordsmanship` and magic affinities (`Arcane`, `Fire`, `Lightning`, `Light`).
+- [x] Add multi-phase Mini-Boss (*Aethel-Drakon, The Rift Sentinel*) with Phase 2 Enrage (`Rift Surge`).
+- [x] Add `EnvironmentService` (anime lighting/atmosphere) + `AssetResolver` (`ReplicatedStorage.Assets` model swapper) + weapon `Trail` & camera micro-shake.
+- [ ] Playtest Phase 3A skills, Burn DoT, weapon swap visuals, and Boss Phase 2 in Roblox Studio.
+- [ ] **Phase 3B:** Implement Party system + instanced Dungeon prototype via `TeleportService:ReserveServer`.

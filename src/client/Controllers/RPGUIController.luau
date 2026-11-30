@@ -7,6 +7,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -16,17 +17,26 @@ local PlayerTypes = require(Shared.Types.PlayerTypes)
 local ProgressionConfig = require(Shared.Config.ProgressionConfig)
 local QuestsConfig = require(Shared.Config.QuestsConfig)
 local RPGTypes = require(Shared.Types.RPGTypes)
+local SkillsConfig = require(Shared.Config.SkillsConfig)
 
 local NetworkClient = require(script.Parent.Parent.Core.NetworkClient)
+local CombatController = require(script.Parent.CombatController)
 
 type PlayerProfile = PlayerTypes.PlayerProfile
 type ItemDefinition = RPGTypes.ItemDefinition
 type QuestDefinition = RPGTypes.QuestDefinition
 type DialoguePayload = RPGTypes.DialoguePayload
+type Phase3SkillDefinition = SkillsConfig.Phase3SkillDefinition
+
+type SkillSlotUI = {
+	skillId: string,
+	cdLabel: TextLabel,
+	accentBar: Frame,
+}
 
 local RPGUIController = {
 	Name = "RPGUIController",
-	Dependencies = { "NetworkClient" },
+	Dependencies = { "NetworkClient", "CombatController" },
 }
 
 local localPlayer = Players.LocalPlayer
@@ -42,6 +52,7 @@ local crownsLabel: TextLabel
 local potionButton: TextButton
 local statsBadgeLabel: TextLabel
 local questTrackerLabel: TextLabel
+local skillSlotRefs: { SkillSlotUI } = {}
 
 local toastFrame: Frame
 local toastTitle: TextLabel
@@ -193,6 +204,34 @@ local function renderPanel()
 				end)
 			end
 		end
+
+		local masteryParts = {}
+		for key, rank in pairs(profile.progression.combatMasteries) do
+			table.insert(masteryParts, `{key}: Lv.{rank}`)
+		end
+		table.sort(masteryParts)
+
+		local masteryCard = Instance.new("Frame")
+		masteryCard.Size = UDim2.new(1, -8, 0, 52)
+		masteryCard.BackgroundColor3 = Color3.fromRGB(24, 28, 40)
+		masteryCard.BorderSizePixel = 0
+		masteryCard.LayoutOrder = 99
+		masteryCard.Parent = panelScroll
+		addCorner(masteryCard, 6)
+
+		local masteryLbl = Instance.new("TextLabel")
+		masteryLbl.Size = UDim2.new(1, -16, 1, -8)
+		masteryLbl.Position = UDim2.fromOffset(8, 4)
+		masteryLbl.BackgroundTransparency = 1
+		masteryLbl.Font = Enum.Font.GothamMedium
+		masteryLbl.TextWrapped = true
+		masteryLbl.TextXAlignment = Enum.TextXAlignment.Left
+		masteryLbl.TextSize = 11
+		masteryLbl.TextColor3 = Color3.fromRGB(165, 225, 255)
+		masteryLbl.Text = if #masteryParts > 0
+			then `Masteries: {table.concat(masteryParts, " · ")}`
+			else "Masteries: Cast skills or land sword hits to train affinities."
+		masteryLbl.Parent = masteryCard
 	elseif activePanel == "Inventory" then
 		panelTitle.Text = `Inventory ({#profile.inventory} Stacks) · {profile.currencies.crowns} Crowns`
 
@@ -349,7 +388,7 @@ local function refreshSummaryHUD()
 	statsBadgeLabel.Text = if pts > 0 then `[C] Stats (+{pts})` else `[C] Stats`
 
 	local potionCount = countItemInBag(profile, "minor_healing_draught")
-	potionButton.Text = `[1] Potion ({potionCount})`
+	potionButton.Text = `[H] Potion ({potionCount})`
 
 	local trackerLines = {}
 	for questId, record in pairs(profile.quests.active) do
@@ -539,13 +578,111 @@ local function buildUI()
 	end)
 
 	potionButton =
-		makeButton(btnRow, "PotionBtn", "[1] Potion (3)", Color3.fromRGB(152, 58, 72), UDim2.fromOffset(106, 25))
+		makeButton(btnRow, "PotionBtn", "[H] Potion (3)", Color3.fromRGB(152, 58, 72), UDim2.fromOffset(106, 25))
 	potionButton.Activated:Connect(function()
 		NetworkClient.FireServer(NetworkConstants.CHANNELS.INVENTORY_ACTION.name, {
 			kind = "Use",
 			target = "minor_healing_draught",
 		})
 	end)
+
+	-- 4-Slot Phase 3 Skill Bar above Bottom Bar
+	local skillBar = Instance.new("Frame")
+	skillBar.Name = "SkillBar"
+	skillBar.Size = UDim2.fromOffset(420, 50)
+	skillBar.Position = UDim2.new(0.5, -210, 1, -132)
+	skillBar.BackgroundColor3 = Color3.fromRGB(12, 14, 22)
+	skillBar.BackgroundTransparency = 0.2
+	skillBar.Parent = screenGui
+	addCorner(skillBar, 8)
+
+	local skillLayout = Instance.new("UIListLayout")
+	skillLayout.FillDirection = Enum.FillDirection.Horizontal
+	skillLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	skillLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	skillLayout.Padding = UDim.new(0, 6)
+	skillLayout.Parent = skillBar
+
+	local orderedSkills: { Phase3SkillDefinition } = {}
+	for _, def in pairs(SkillsConfig:GetAll()) do
+		table.insert(orderedSkills, def :: Phase3SkillDefinition)
+	end
+	table.sort(orderedSkills, function(a, b)
+		return a.slot < b.slot
+	end)
+
+	for _, skill in ipairs(orderedSkills) do
+		local slotBtn = Instance.new("TextButton")
+		slotBtn.Name = `SkillSlot_{skill.slot}`
+		slotBtn.Size = UDim2.fromOffset(98, 40)
+		slotBtn.BackgroundColor3 = Color3.fromRGB(24, 28, 40)
+		slotBtn.BorderSizePixel = 0
+		slotBtn.Text = ""
+		slotBtn.AutoButtonColor = true
+		slotBtn.Parent = skillBar
+		addCorner(slotBtn, 6)
+
+		local accent = Instance.new("Frame")
+		accent.Size = UDim2.new(1, 0, 0, 3)
+		accent.BackgroundColor3 = skill.accentColor
+		accent.BorderSizePixel = 0
+		accent.Parent = slotBtn
+
+		local keyLbl = Instance.new("TextLabel")
+		keyLbl.Size = UDim2.new(0.55, 0, 0, 14)
+		keyLbl.Position = UDim2.fromOffset(5, 4)
+		keyLbl.BackgroundTransparency = 1
+		keyLbl.Font = Enum.Font.GothamBold
+		keyLbl.Text = `[{skill.keyHint}]`
+		keyLbl.TextColor3 = skill.accentColor
+		keyLbl.TextSize = 9
+		keyLbl.TextXAlignment = Enum.TextXAlignment.Left
+		keyLbl.Parent = slotBtn
+
+		local costLbl = Instance.new("TextLabel")
+		costLbl.Size = UDim2.new(0.45, -5, 0, 14)
+		costLbl.Position = UDim2.new(0.55, 0, 0, 4)
+		costLbl.BackgroundTransparency = 1
+		costLbl.Font = Enum.Font.GothamMedium
+		costLbl.Text = `{skill.manaCost} MP`
+		costLbl.TextColor3 = Color3.fromRGB(145, 205, 255)
+		costLbl.TextSize = 9
+		costLbl.TextXAlignment = Enum.TextXAlignment.Right
+		costLbl.Parent = slotBtn
+
+		local nameLbl = Instance.new("TextLabel")
+		nameLbl.Size = UDim2.new(1, -8, 0, 18)
+		nameLbl.Position = UDim2.fromOffset(4, 19)
+		nameLbl.BackgroundTransparency = 1
+		nameLbl.Font = Enum.Font.GothamBold
+		nameLbl.Text = skill.displayName
+		nameLbl.TextColor3 = Color3.fromRGB(238, 242, 252)
+		nameLbl.TextSize = 10
+		nameLbl.Parent = slotBtn
+
+		local cdLabel = Instance.new("TextLabel")
+		cdLabel.Size = UDim2.fromScale(1, 1)
+		cdLabel.BackgroundColor3 = Color3.fromRGB(8, 10, 16)
+		cdLabel.BackgroundTransparency = 0.25
+		cdLabel.Font = Enum.Font.GothamBlack
+		cdLabel.Text = ""
+		cdLabel.TextColor3 = Color3.fromRGB(255, 224, 120)
+		cdLabel.TextSize = 13
+		cdLabel.Visible = false
+		cdLabel.ZIndex = 3
+		cdLabel.Parent = slotBtn
+		addCorner(cdLabel, 6)
+
+		slotBtn.Activated:Connect(function()
+			CombatController.CastSkill(skill.id)
+		end)
+
+		table.insert(skillSlotRefs, {
+			skillId = skill.id,
+			cdLabel = cdLabel,
+			accentBar = accent,
+		})
+	end
 
 	-- Center Modal Panel (Stats / Bag / Quests)
 	panelFrame = Instance.new("Frame")
@@ -594,7 +731,7 @@ local function buildUI()
 	-- NPC Dialogue Box
 	dialogueFrame = Instance.new("Frame")
 	dialogueFrame.Size = UDim2.fromOffset(500, 138)
-	dialogueFrame.Position = UDim2.new(0.5, -250, 1, -225)
+	dialogueFrame.Position = UDim2.new(0.5, -250, 1, -280)
 	dialogueFrame.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
 	dialogueFrame.BackgroundTransparency = 0.08
 	dialogueFrame.Visible = false
@@ -701,11 +838,23 @@ function RPGUIController:Init()
 			togglePanel("Inventory")
 		elseif input.KeyCode == Enum.KeyCode.J then
 			togglePanel("Quests")
-		elseif input.KeyCode == Enum.KeyCode.One or input.KeyCode == Enum.KeyCode.DPadDown then
+		elseif input.KeyCode == Enum.KeyCode.H or input.KeyCode == Enum.KeyCode.DPadDown then
 			NetworkClient.FireServer(NetworkConstants.CHANNELS.INVENTORY_ACTION.name, {
 				kind = "Use",
 				target = "minor_healing_draught",
 			})
+		end
+	end)
+
+	RunService.Heartbeat:Connect(function()
+		for _, slotRef in ipairs(skillSlotRefs) do
+			local rem = CombatController.GetSkillCooldownRemaining(slotRef.skillId)
+			if rem > 0.05 then
+				slotRef.cdLabel.Visible = true
+				slotRef.cdLabel.Text = string.format("%.1fs", rem)
+			else
+				slotRef.cdLabel.Visible = false
+			end
 		end
 	end)
 end

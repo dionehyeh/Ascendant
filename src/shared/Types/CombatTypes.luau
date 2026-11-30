@@ -28,17 +28,21 @@ export type ResourceSnapshot = {
 
 export type CombatState = "Idle" | "Sprinting" | "Dodging" | "Blocking" | "Attacking" | "Staggered" | "Dead"
 
-export type CombatIntentKind = "LightAttack" | "CastPrimary"
+export type CombatIntentKind = "LightAttack" | "CastPrimary" | "CastSkill"
 
 export type CombatIntentPayload = {
 	action: CombatIntentKind,
+	skillId: string?,
 	aimDirection: Vector3?,
 }
 
 export type CombatFeedbackKind =
 	"MeleeSwing"
 	| "BoltCast"
+	| "SkillWave"
+	| "HealPulse"
 	| "Hit"
+	| "BurnTick"
 	| "Blocked"
 	| "Parried"
 	| "Dodged"
@@ -49,6 +53,7 @@ export type CombatFeedbackPayload = {
 	kind: CombatFeedbackKind,
 	attackerUserId: number?,
 	targetUserId: number?,
+	skillId: string?,
 	origin: Vector3?,
 	direction: Vector3?,
 	position: Vector3?,
@@ -56,6 +61,7 @@ export type CombatFeedbackPayload = {
 	damage: number?,
 	radius: number?,
 	duration: number?,
+	color: Color3?,
 }
 
 return {}

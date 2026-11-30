@@ -135,6 +135,25 @@ function ProgressionService.AddCrowns(player: Player, amount: number)
 	DataService.SyncProfile(player)
 end
 
+function ProgressionService.IncrementMastery(player: Player, masteryKey: string, amount: number)
+	local profile = DataService.GetProfile(player)
+	if not profile or #masteryKey == 0 or amount <= 0 then
+		return
+	end
+	local masteries = profile.progression.combatMasteries
+	masteries[masteryKey] = (masteries[masteryKey] or 0) + math.floor(amount)
+	DataService.SyncProfile(player)
+end
+
+function ProgressionService.GetMasteryBonusMultiplier(player: Player, masteryKey: string): number
+	local profile = DataService.GetProfile(player)
+	if not profile then
+		return 1
+	end
+	local rank = profile.progression.combatMasteries[masteryKey] or 0
+	return 1 + math.min(0.60, rank * 0.015)
+end
+
 function ProgressionService:Init()
 	DataService.ProfileLoaded:Connect(function(player: Player)
 		ProgressionService.RecalculateStats(player, true)
