@@ -1,0 +1,14 @@
+{
+	"files.eol": "\n",
+	"editor.tabSize": 4,
+	"editor.insertSpaces": false,
+	"luau-lsp.platform.type": "roblox",
+	"luau-lsp.sourcemap.enabled": true,
+	"luau-lsp.sourcemap.rojoProjectFile": "default.project.json",
+	"luau-lsp.types.robloxSecurityLevel": "PluginSecurity",
+	"luau-lsp.diagnostics.strictDatamodelTypes": true,
+	"[luau]": {
+		"editor.defaultFormatter": "johnnymorganz.stylua",
+		"editor.formatOnSave": true
+	}
+}

@@ -1,0 +1,7 @@
+# Rokit toolchain manifest for Ascendant: Realms of Eternity
+# Install Rokit (https://github.com/rojo-rbx/rokit) and run `rokit install`
+
+[tools]
+rojo = "rojo-rbx/rojo@7.4.4"
+stylua = "JohnnyMorganz/StyLua@2.0.2"
+selene = "Kampfkarren/selene@0.27.1"

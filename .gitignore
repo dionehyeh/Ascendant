@@ -1,0 +1,22 @@
+# Roblox Studio build & lock artifacts
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+*.rbxm
+*.rbxmx
+
+# Rojo / LSP generated files
+sourcemap.json
+
+# Package & toolchain caches (for future use)
+Packages/
+ServerPackages/
+DevPackages/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
+*.log
