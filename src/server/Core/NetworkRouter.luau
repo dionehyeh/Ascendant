@@ -87,33 +87,28 @@ local function requireChannel(channelName: string): ChannelEntry
 	return entry
 end
 
-function NetworkRouter.OnEvent(channelName: string, handler: EventHandler, validator: PayloadValidator?)
+local function requireEventChannel(channelName: string, actionError: string): (ChannelEntry, RemoteEvent)
 	local entry = requireChannel(channelName)
 	local instance = entry.instance
+	assert(
+		instance:IsA("RemoteEvent") or instance:IsA("UnreliableRemoteEvent"),
+		`[NetworkRouter] Channel '{channelName}' {actionError}`
+	)
+	return entry, instance :: RemoteEvent
+end
 
-	if instance:IsA("RemoteEvent") then
-		instance.OnServerEvent:Connect(function(player: Player, ...: unknown)
-			if not entry.limiter:Consume(player.UserId) then
-				return
-			end
-			if validator and not validator(...) then
-				return
-			end
-			handler(player, ...)
-		end)
-	elseif instance:IsA("UnreliableRemoteEvent") then
-		instance.OnServerEvent:Connect(function(player: Player, ...: unknown)
-			if not entry.limiter:Consume(player.UserId) then
-				return
-			end
-			if validator and not validator(...) then
-				return
-			end
-			handler(player, ...)
-		end)
-	else
-		error(`[NetworkRouter] Channel '{channelName}' is not an Event or UnreliableEvent`)
-	end
+function NetworkRouter.OnEvent(channelName: string, handler: EventHandler, validator: PayloadValidator?)
+	local entry, eventRemote = requireEventChannel(channelName, "is not an Event or UnreliableEvent")
+
+	eventRemote.OnServerEvent:Connect(function(player: Player, ...: unknown)
+		if not entry.limiter:Consume(player.UserId) then
+			return
+		end
+		if validator and not validator(...) then
+			return
+		end
+		handler(player, ...)
+	end)
 end
 
 function NetworkRouter.OnInvoke(channelName: string, handler: InvokeHandler, validator: PayloadValidator?)
@@ -133,27 +128,13 @@ function NetworkRouter.OnInvoke(channelName: string, handler: InvokeHandler, val
 end
 
 function NetworkRouter.FireClient(channelName: string, player: Player, ...: unknown)
-	local entry = requireChannel(channelName)
-	local instance = entry.instance
-	if instance:IsA("RemoteEvent") then
-		instance:FireClient(player, ...)
-	elseif instance:IsA("UnreliableRemoteEvent") then
-		instance:FireClient(player, ...)
-	else
-		error(`[NetworkRouter] Channel '{channelName}' cannot FireClient`)
-	end
+	local _, eventRemote = requireEventChannel(channelName, "cannot FireClient")
+	eventRemote:FireClient(player, ...)
 end
 
 function NetworkRouter.FireAllClients(channelName: string, ...: unknown)
-	local entry = requireChannel(channelName)
-	local instance = entry.instance
-	if instance:IsA("RemoteEvent") then
-		instance:FireAllClients(...)
-	elseif instance:IsA("UnreliableRemoteEvent") then
-		instance:FireAllClients(...)
-	else
-		error(`[NetworkRouter] Channel '{channelName}' cannot FireAllClients`)
-	end
+	local _, eventRemote = requireEventChannel(channelName, "cannot FireAllClients")
+	eventRemote:FireAllClients(...)
 end
 
 return NetworkRouter
