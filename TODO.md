@@ -12,8 +12,8 @@
 - [x] Create shared constants, utilities (`LifecycleRegistry`, `Signal`, `RateLimiter`, `Validation`), and config shells (`ConfigRegistry`, `RacesConfig`, `RegionsConfig`).
 - [x] Create initial server/client core architecture (`ServerBootstrap`, `ServiceRegistry`, `NetworkRouter`, `SystemHealthService`, `ClientBootstrap`, `ControllerRegistry`, `NetworkClient`, `SystemReadyController`).
 - [x] Create project documentation (`README.md`, `docs/CONVENTIONS.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `PROJECT_STATUS.md`).
-- [ ] **User / Local Environment Gate:** Install Roblox Studio + Rokit (`rojo`, `stylua`, `selene`) + VS Code Luau extensions.
-- [ ] Run `rojo build -o Ascendant.rbxl`, `selene src`, `stylua --check src`, and Studio playtest verifying `[SystemHealthService]` and `[SystemReadyController]` output with zero errors.
+- [x] **User / Local Environment Gate:** Install Roblox Studio + Rokit (`rojo`, `stylua`, `selene`) + VS Code Luau extensions.
+- [x] Run `rojo build -o Ascendant.rbxl`, `selene src`, `stylua --check src`, and Studio playtest verifying `[SystemHealthService]` and `[SystemReadyController]` output with zero errors.
 
 ---
 
