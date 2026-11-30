@@ -2,7 +2,7 @@
 --[[
 	CombatService
 	Server-authoritative 3-hit melee combo, starter Arcane Bolt projectile validation,
-	and defense resolution (dodge i-frames, timed parry, and block damage mitigation).
+	stat-scaled damage, quest/loot integration, and Dodge/Parry/Block mitigation.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -20,8 +20,10 @@ local NetworkRouter = require(script.Parent.Parent.Core.NetworkRouter)
 local ResourceService = require(script.Parent.ResourceService)
 local MovementService = require(script.Parent.MovementService)
 local TargetDummyService = require(script.Parent.TargetDummyService)
+local ProgressionService = require(script.Parent.ProgressionService)
+local InventoryService = require(script.Parent.InventoryService)
+local QuestService = require(script.Parent.QuestService)
 
-type CombatIntentKind = CombatTypes.CombatIntentKind
 type CombatIntentPayload = CombatTypes.CombatIntentPayload
 type CombatFeedbackPayload = CombatTypes.CombatFeedbackPayload
 
@@ -37,7 +39,15 @@ local FEEDBACK_CHANNEL = NetworkConstants.CHANNELS.COMBAT_FEEDBACK.name
 
 local CombatService = {
 	Name = "CombatService",
-	Dependencies = { "NetworkRouter", "ResourceService", "MovementService", "TargetDummyService" },
+	Dependencies = {
+		"NetworkRouter",
+		"ResourceService",
+		"MovementService",
+		"TargetDummyService",
+		"ProgressionService",
+		"InventoryService",
+		"QuestService",
+	},
 }
 
 local playerCombat: { [Player]: PlayerCombatState } = {}
@@ -70,20 +80,55 @@ local function broadcastFeedback(payload: CombatFeedbackPayload)
 	NetworkRouter.FireAllClients(FEEDBACK_CHANNEL, payload)
 end
 
-local function applyDamageToTarget(target: Model, damage: number, attackerUserId: number?)
+local function rewardTargetDefeat(attacker: Player?, target: Model)
+	if not attacker or not attacker.Parent then
+		return
+	end
+
+	local targetKind = target:GetAttribute("TargetKind")
+	if targetKind == "GladeCreature" then
+		local xpReward = target:GetAttribute("XpReward")
+		local crownsReward = target:GetAttribute("CrownsReward")
+		local dropItemId = target:GetAttribute("DropItemId")
+
+		if type(xpReward) == "number" and xpReward > 0 then
+			ProgressionService.AddExperience(attacker, xpReward)
+		end
+		if type(crownsReward) == "number" and crownsReward > 0 then
+			ProgressionService.AddCrowns(attacker, crownsReward)
+		end
+		if type(dropItemId) == "string" and #dropItemId > 0 then
+			InventoryService.AddItem(attacker, dropItemId, 1)
+		end
+
+		QuestService.RecordProgress(attacker, "KillCreature", "GladeCreature", 1)
+	end
+end
+
+local function applyDamageToTarget(target: Model, damage: number, attacker: Player?)
 	local humanoid = target:FindFirstChildOfClass("Humanoid")
 	local root = target.PrimaryPart or target:FindFirstChild("HumanoidRootPart")
 	if not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") then
 		return
 	end
 
+	local wasAlive = humanoid.Health > 0
 	humanoid:TakeDamage(damage)
+
 	broadcastFeedback({
 		kind = "Hit",
-		attackerUserId = attackerUserId,
+		attackerUserId = if attacker then attacker.UserId else nil,
 		position = root.Position + Vector3.new(0, 1.5, 0),
 		damage = damage,
 	})
+
+	if attacker and target:GetAttribute("TargetKind") == "TrainingDummy" then
+		QuestService.RecordProgress(attacker, "HitTarget", "TrainingDummy", 1)
+	end
+
+	if wasAlive and humanoid.Health <= 0 then
+		rewardTargetDefeat(attacker, target)
+	end
 end
 
 local function handleLightAttack(player: Player, state: PlayerCombatState, aimDirection: Vector3?)
@@ -124,7 +169,9 @@ local function handleLightAttack(player: Player, state: PlayerCombatState, aimDi
 		dir = flatDir.Unit
 	end
 
-	local damage = CombatConstants.MELEE.COMBO_DAMAGE[state.comboStep] or CombatConstants.MELEE.COMBO_DAMAGE[1]
+	local baseDamage = CombatConstants.MELEE.COMBO_DAMAGE[state.comboStep] or CombatConstants.MELEE.COMBO_DAMAGE[1]
+	local meleeBonus, _ = ProgressionService.GetDamageBonuses(player)
+	local finalDamage = math.floor(baseDamage + meleeBonus)
 
 	broadcastFeedback({
 		kind = "MeleeSwing",
@@ -146,7 +193,7 @@ local function handleLightAttack(player: Player, state: PlayerCombatState, aimDi
 					local withinCloseRange = distance <= CombatConstants.MELEE.HIT_RADIUS
 					local inCone = distance > 0.05 and dir:Dot(flatOffset.Unit) >= CombatConstants.MELEE.MIN_DOT
 					if withinCloseRange or inCone then
-						applyDamageToTarget(tagged, damage, player.UserId)
+						applyDamageToTarget(tagged, finalDamage, player)
 					end
 				end
 			end
@@ -202,6 +249,9 @@ local function handleCastPrimary(player: Player, state: PlayerCombatState, aimDi
 		end
 	end
 
+	local _, magicBonus = ProgressionService.GetDamageBonuses(player)
+	local finalDamage = math.floor(CombatConstants.ARCANE_BOLT.DAMAGE + magicBonus)
+
 	local travelTime = bestDistance / CombatConstants.ARCANE_BOLT.SPEED
 	broadcastFeedback({
 		kind = "BoltCast",
@@ -215,16 +265,16 @@ local function handleCastPrimary(player: Player, state: PlayerCombatState, aimDi
 	if bestTarget then
 		local hitTarget = bestTarget
 		task.delay(travelTime, function()
-			applyDamageToTarget(hitTarget, CombatConstants.ARCANE_BOLT.DAMAGE, player.UserId)
+			applyDamageToTarget(hitTarget, finalDamage, player)
 		end)
 	end
 end
 
-local function onTotemPulse(pulsePos: Vector3, radius: number, baseDamage: number)
+function CombatService.ApplyAreaAttackOnPlayers(originPos: Vector3, radius: number, baseDamage: number)
 	for _, player in ipairs(Players:GetPlayers()) do
 		local humanoid, root = getCharacterParts(player)
 		if humanoid and root then
-			local dist = (root.Position - pulsePos).Magnitude
+			local dist = (root.Position - originPos).Magnitude
 			if dist <= radius then
 				if MovementService.IsInvulnerable(player) then
 					broadcastFeedback({
@@ -303,7 +353,7 @@ function CombatService:Init()
 		return payload.action == "LightAttack" or payload.action == "CastPrimary"
 	end)
 
-	TargetDummyService.PulseFired:Connect(onTotemPulse)
+	TargetDummyService.PulseFired:Connect(CombatService.ApplyAreaAttackOnPlayers)
 end
 
 return CombatService

@@ -204,4 +204,8 @@ function HUDController:Init()
 	end
 end
 
+function HUDController:Start()
+	NetworkClient.FireServer(NetworkConstants.CHANNELS.RESOURCE_SYNC.name)
+end
+
 return HUDController

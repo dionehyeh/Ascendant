@@ -40,7 +40,7 @@ local TargetDummyService = {
 }
 
 local dummies: { DummyEntry } = {}
-local totemPosition = Vector3.new(0, 0.5, -34)
+local totemPosition = Vector3.new(0, 0.5, -28)
 
 local function createPart(
 	parent: Instance,
@@ -73,7 +73,7 @@ end
 
 local function setDummyVisualState(entry: DummyEntry, isDowned: boolean)
 	for _, descendant in ipairs(entry.model:GetDescendants()) do
-		if descendant:IsA("BasePart") then
+		if descendant:IsA("BasePart") and descendant.Name ~= "HumanoidRootPart" then
 			descendant.Transparency = if isDowned then 0.65 else 0
 		end
 	end
@@ -200,6 +200,7 @@ local function spawnTrainingDummy(parent: Folder, displayName: string, basePos: 
 	hpLabel.Parent = barTrack
 
 	model.PrimaryPart = root
+	model:SetAttribute("TargetKind", "TrainingDummy")
 	model.Parent = parent
 
 	CollectionService:AddTag(model, CombatConstants.TAGS.COMBAT_TARGET)
@@ -297,9 +298,9 @@ function TargetDummyService:Init()
 	end
 
 	local trainingFolder = folder :: Folder
-	spawnTrainingDummy(trainingFolder, "Ashwood Training Doll", Vector3.new(-8, 0, -22), Color3.fromRGB(92, 198, 255))
-	spawnTrainingDummy(trainingFolder, "Ironbark Training Doll", Vector3.new(8, 0, -22), Color3.fromRGB(255, 176, 78))
-	spawnSparringTotem(trainingFolder, Vector3.new(0, 0.5, -34))
+	spawnTrainingDummy(trainingFolder, "Ashwood Training Doll", Vector3.new(-9, 0, -16), Color3.fromRGB(92, 198, 255))
+	spawnTrainingDummy(trainingFolder, "Ironbark Training Doll", Vector3.new(9, 0, -16), Color3.fromRGB(255, 176, 78))
+	spawnSparringTotem(trainingFolder, totemPosition)
 end
 
 function TargetDummyService:Start()
