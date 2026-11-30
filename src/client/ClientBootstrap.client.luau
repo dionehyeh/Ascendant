@@ -11,9 +11,17 @@ local Controllers = ClientRoot:WaitForChild("Controllers")
 
 local ControllerRegistry = require(Core.ControllerRegistry)
 local NetworkClient = require(Core.NetworkClient)
+local InputController = require(Core.InputController)
+local CameraController = require(Core.CameraController)
 local SystemReadyController = require(Controllers.SystemReadyController)
+local MovementController = require(Controllers.MovementController)
+local HUDController = require(Controllers.HUDController)
 
 ControllerRegistry.Register(NetworkClient)
+ControllerRegistry.Register(InputController)
+ControllerRegistry.Register(CameraController)
 ControllerRegistry.Register(SystemReadyController)
+ControllerRegistry.Register(MovementController)
+ControllerRegistry.Register(HUDController)
 
 ControllerRegistry.Bootstrap()

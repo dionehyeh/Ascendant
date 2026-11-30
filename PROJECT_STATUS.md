@@ -1,30 +1,26 @@
 # PROJECT STATUS — ASCENDANT: REALMS OF ETERNITY
 
-**Current Phase:** Phase 0 — Project Foundation (**Complete & Verified**)  
-**Build Status:** Phase 0 green (`rojo build`, `selene src`, `stylua --check src`, and Studio Playtest verified)  
+**Current Phase:** Phase 1 — Playable Foundation (Increment 1A: Input, Camera, Movement & Resources)  
+**Build Status:** Increment 1A authored on `feat/phase1-input-camera-movement`; awaiting Studio playtest verification  
 **Target Platform:** Roblox (Luau `--!strict`, Rojo 7, Roblox Studio)
 
 ---
 
 ## 1. Current State Summary
-- Git repository initialized with `.gitignore`, `.gitattributes`, and branch/PR workflow on GitHub (`origin`).
-- Rojo 7 (`default.project.json`), Luau (`.luaurc`), StyLua (`stylua.toml`), Selene (`selene.toml`), Rokit (`rokit.toml`), and VS Code workspace configs configured and verified.
-- Shared types, constants, utilities, and data-driven config shells implemented in `src/shared/`.
-- Server (`ServerBootstrap`, `ServiceRegistry`, `NetworkRouter`, `SystemHealthService`) and Client (`ClientBootstrap`, `ControllerRegistry`, `NetworkClient`, `SystemReadyController`) architecture implemented and verified live in Roblox Studio (`SystemPing` handshake succeeded with zero errors).
-- **Ready for Phase 1** once PR #2 is merged into `main`.
+- Phase 0 foundation verified and merged to `main`.
+- Phase 1 design specs written (`docs/systems/combat-and-movement.md`, `docs/regions/aethelgard-outpost.md`).
+- Increment 1A implemented: cross-platform `InputController`, `CameraController` (sprint FOV + lock-on), server-authoritative `ResourceService` (HP/Stamina/Mana + regen) and `MovementService` (Sprint/Dodge/Block), client `MovementController` (dash impulse + state highlights), and `HUDController`.
+- **Next:** Run Studio playtest for Increment 1A, then proceed to Increment 1B (melee combo, arcane projectile, `CombatService`, `VFXController`).
 
 ---
 
-## 2. Implemented Systems (Phase 0 Only)
+## 2. Implemented Systems
 | System | Location | Status | Notes |
 |---|---|---|---|
-| Shared Types | `src/shared/Types/` | Complete | `CommonTypes`, `PlayerTypes`, `ConfigTypes`, `NetworkTypes` |
-| Shared Constants | `src/shared/Constants/` | Complete | `GameConstants`, `NetworkConstants` |
-| Shared Utilities | `src/shared/Utils/` | Complete | `LifecycleRegistry`, `Signal`, `RateLimiter`, `Validation` |
-| Data Config Shells | `src/shared/Config/` | Complete | `ConfigRegistry`, `RacesConfig` (`human` stub), `RegionsConfig` (`aethelgard_outpost` stub) |
-| Server Core | `src/server/Core/` & `ServerBootstrap.server.luau` | Complete | Topological `Init`/`Start` lifecycle & rate-limited `NetworkRouter` |
-| Client Core | `src/client/Core/` & `ClientBootstrap.client.luau` | Complete | Topological `Init`/`Start` lifecycle & `NetworkClient` |
-| Diagnostic Ping | `SystemHealthService` / `SystemReadyController` | Verified in Studio | Confirmed server-to-client `SystemPing` handshake in Output |
+| Phase 0 Core & Diagnostics | `src/shared/`, `src/server/Core/`, `src/client/Core/` | Verified in Studio | Lifecycle, `NetworkRouter`, `ConfigRegistry`, `SystemPing` |
+| Cross-Platform Input & Camera | `InputController`, `CameraController` | Authored (1A) | Keyboard/Gamepad/Touch bindings; sprint FOV & `LockableTarget` camera |
+| Server Resources & Movement | `ResourceService`, `MovementService` | Authored (1A) | Server-authoritative HP/Stamina/Mana, sprint drain, dodge i-frames, block/parry window |
+| Client Movement & Resource HUD | `MovementController`, `HUDController` | Authored (1A) | Dash impulse, dodge/block highlights, HP/Stamina/Mana bars |
 
 ---
 

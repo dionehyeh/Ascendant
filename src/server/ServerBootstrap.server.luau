@@ -12,8 +12,12 @@ local Services = ServerRoot:WaitForChild("Services")
 local ServiceRegistry = require(Core.ServiceRegistry)
 local NetworkRouter = require(Core.NetworkRouter)
 local SystemHealthService = require(Services.SystemHealthService)
+local ResourceService = require(Services.ResourceService)
+local MovementService = require(Services.MovementService)
 
 ServiceRegistry.Register(NetworkRouter)
 ServiceRegistry.Register(SystemHealthService)
+ServiceRegistry.Register(ResourceService)
+ServiceRegistry.Register(MovementService)
 
 ServiceRegistry.Bootstrap()
