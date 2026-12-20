@@ -15,8 +15,6 @@ ASCENDANT: Realms of Eternity — multiplayer anime-inspired fantasy RPG built o
 - Linux-only dev and Studio testing via Flatpak Vinegar + Rojo; dropped Windows drive sync (TD-006)
 
 ## Notes
-- gotcha: Host RAM is 7.1 GiB (with 15 GiB swap); keep textures downscaled (256-512px) and close heavy apps during Studio/Godot runs (PROJECT_STATUS.md)
-- Key files: blueprint.md (constitution v3.0), starter.md (Phase 0 gate), ENGINE_COMPARISON.md, ASSET_REGISTER.md, ARCHITECTURE.md
 - Phase 1 Visual Prototype built (VerdantOutpost greybox, CameraController, MovementController, AbilityController, CombatService, GraphicsController, PrototypeHUD); selene 0 errors/warnings, stylua clean, rojo build ok; pending live Roblox Studio playtest on Windows
 - New feature: feat(phase1): scaffold Rojo project and Phase 1 Verdant Outpost slice [default.project.json]
 - Installed Flatpak Vinegar (org.vinegarhq.Vinegar 1.9.4) on Linux; added user desktop entry for Rofi drun
@@ -25,28 +23,30 @@ ASCENDANT: Realms of Eternity — multiplayer anime-inspired fantasy RPG built o
 - Built Phase 3-4 Vertical Slice: versioned ProfileStoreService (schemaVersion=1), ProgressionService (Level/XP, Astral Mastery, Ore/Shard gather, Aetherforge Smithing, visible welded blades, Obelisk discovery, NPC Kaelen, Quests), PartyService shared credit, unified EnemyService (Warden Slam +...
 - New feature: feat(phase3-4): add progression, smithing, party credit, Stalker AI, and 3D lock reticle [src/client/Bootstrap.client.luau]
 - Phase 5 First Complete Region Slice built: procedural sword swings + BladeTrail, 3 Races (Sylvan/Drakkin/Astralborn), 3 Classes (Bladeweaver/Pyromancer/rare AstralSovereign), 5 skills + Mana, Alchemy Cauldron + potions, Merchant Lyra Aurels shop, Mana Stream Bridge + Outpost Hall + Shattered...
+- New feature: feat(phase5): add races, classes, alchemy, shop, sanctum boss, and blade animations [src/client/Controllers/AbilityController.luau]
+- New feature: feat(phase5): add races, classes, alchemy, shop, sanctum boss, and blade animations [src/client/Controllers/AbilityController.luau]
 
 ## Key files
-- `ENGINE_COMPARISON.md`
 - `PROJECT_STATUS.md`
-- `TECHNICAL_DECISIONS.md`
 - `src/client/Controllers/CameraController.luau`
-- `src/client/Bootstrap.client.luau`
+- `ENGINE_COMPARISON.md`
 - `src/client/Controllers/AbilityController.luau`
-- `src/server/Bootstrap.server.luau`
-- `src/server/Services/CombatService.luau`
 - `src/client/UI/PrototypeHUD.luau`
+- `src/server/Services/CombatService.luau`
+- `TECHNICAL_DECISIONS.md`
+- `src/client/Bootstrap.client.luau`
+- `src/client/Controllers/CombatController.luau`
+- `src/client/UI/PanelsUI.luau`
+- `src/server/Persistence/ProfileStoreService.luau`
+- `src/server/Bootstrap.server.luau`
+- `src/client/Controllers/GraphicsController.luau`
+- `src/client/Controllers/ProceduralAnimController.luau`
 - `dionehyeh/Ascendant.git`
 - `starter.md`
 - `ASSET_REGISTER.md`
-- `blueprint.md`
 - `ARCHITECTURE.md`
-- `rokit.toml`
-- `default.project.json`
+- `blueprint.md`
 - `selene.toml`
-- `src/client/Controllers/MovementController.luau`
-- `src/client/Controllers/CombatController.luau`
-- `src/client/Controllers/ProfileClientState.luau`
 
 ## Open questions
 - None logged yet.
