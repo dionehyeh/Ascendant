@@ -46,14 +46,24 @@ local QUESTS: { QuestSpec } = {
 		RewardAurels = 65,
 	},
 	{
+		Id = "ExploreFrostfang",
+		Title = "Expedition to Frostfang",
+		ObjectiveText = "Travel east to Frostfang Ridge and inspect the Frostfang Waystone.",
+		TargetType = "Discover",
+		TargetId = "FrostWaystone",
+		RequiredCount = 1,
+		RewardXP = 120,
+		RewardAurels = 70,
+	},
+	{
 		Id = "SlayArchon",
 		Title = "Trial of the Shattered Sanctum",
 		ObjectiveText = "Enter the Sanctum Portal and defeat the Archon of Ash.",
 		TargetType = "Defeat",
 		TargetId = "Archon",
 		RequiredCount = 1,
-		RewardXP = 220,
-		RewardAurels = 150,
+		RewardXP = 240,
+		RewardAurels = 160,
 	},
 }
 

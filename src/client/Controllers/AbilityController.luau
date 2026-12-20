@@ -59,9 +59,9 @@ end
 local function spawnSkillVfx(spec: AbilitySpec, origin: Vector3, dir: Vector3)
 	local particleScale = GraphicsController.GetParticleScale()
 
-	if spec.Kind == "Nova" then
+	if spec.Kind == "Nova" or spec.Kind == "ShieldBurst" then
 		local sphere = Instance.new("Part")
-		sphere.Name = "NovaBurst"
+		sphere.Name = "RadialSkillVFX"
 		sphere.Shape = Enum.PartType.Ball
 		sphere.Size = Vector3.new(4, 4, 4)
 		sphere.Position = origin
@@ -72,12 +72,14 @@ local function spawnSkillVfx(spec: AbilitySpec, origin: Vector3, dir: Vector3)
 		sphere.Transparency = 0.25
 		sphere.Parent = Workspace
 
-		TweenService
-			:Create(sphere, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		TweenService:Create(
+			sphere,
+			TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{
 				Size = Vector3.new(spec.WidthStuds, spec.WidthStuds * 0.45, spec.WidthStuds),
 				Transparency = 1,
-			})
-			:Play()
+			}
+		):Play()
 		task.delay(0.35, function()
 			sphere:Destroy()
 		end)
@@ -111,7 +113,7 @@ local function spawnSkillVfx(spec: AbilitySpec, origin: Vector3, dir: Vector3)
 		return
 	end
 
-	-- Wave / Bolt / DashSlash projectile ribbon
+	-- Wave / Bolt / DashSlash / BlinkStrike projectile ribbon
 	local travelTime = spec.RangeStuds / spec.TravelSpeed
 	local part = Instance.new("Part")
 	part.Name = spec.Id .. "_VFX"
@@ -198,9 +200,9 @@ function AbilityController.TriggerSlot(slot: "Q" | "R" | "V"): boolean
 	local aimDir = CameraController.GetFlatAimDirection(root.Position)
 	root.CFrame = CFrame.lookAt(root.Position, root.Position + aimDir)
 
-	if spec.Kind == "DashSlash" then
+	if spec.Kind == "DashSlash" or spec.Kind == "BlinkStrike" then
 		CameraController.AddFovPulse(5)
-		MovementController.ApplyPlaneImpulse(aimDir, 82, 0.22)
+		MovementController.ApplyPlaneImpulse(aimDir, 86, 0.22)
 	end
 
 	remotesRef.CastAbility:FireServer(spec.Id, aimDir)
@@ -244,6 +246,8 @@ function AbilityController.Init(remotes: RemotesTable)
 			remotesRef.UseItem:FireServer("VitalityElixir")
 		elseif input.KeyCode == Enum.KeyCode.Two then
 			remotesRef.UseItem:FireServer("AetherDraught")
+		elseif input.KeyCode == Enum.KeyCode.Three then
+			remotesRef.UseItem:FireServer("FuryTonic")
 		end
 	end)
 end

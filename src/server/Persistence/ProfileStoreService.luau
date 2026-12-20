@@ -13,7 +13,7 @@ local Remotes = require(Shared.Net.Remotes)
 type PlayerProfile = GameTypes.PlayerProfile
 type RemotesTable = Remotes.RemotesTable
 
-local SCHEMA_VERSION = 2
+local SCHEMA_VERSION = 3
 
 local ProfileStoreService = {}
 
@@ -26,24 +26,32 @@ local function createDefaultProfile(): PlayerProfile
 		SchemaVersion = SCHEMA_VERSION,
 		RaceId = "Sylvan",
 		RaceChosen = false,
+		RaceEvolved = false,
 		ActiveClassId = "Bladeweaver",
 		UnlockedClasses = {
 			Bladeweaver = true,
 		},
+		FactionId = nil,
+		GuildId = nil,
 		Level = 1,
 		XP = 0,
-		Aurels = 40,
+		Aurels = 50,
 		SmithingLevel = 1,
 		SmithingXP = 0,
 		AlchemyLevel = 1,
 		AlchemyXP = 0,
+		EnchantingLevel = 1,
+		EnchantingXP = 0,
 		SkillMasteryRank = 1,
 		SkillMasteryXP = 0,
 		EquippedWeapon = "StarterBlade",
+		EquippedArmor = nil,
+		WeaponEnchant = nil,
 		Inventory = {
 			StarterBlade = 1,
 			VitalityElixir = 2,
 			AetherDraught = 1,
+			FuryTonic = 1,
 		},
 		Discoveries = {},
 		QuestProgress = {},
@@ -82,8 +90,11 @@ local function migrateProfile(raw: unknown): PlayerProfile
 		SchemaVersion = SCHEMA_VERSION,
 		RaceId = raceId,
 		RaceChosen = data.RaceChosen == true,
+		RaceEvolved = data.RaceEvolved == true,
 		ActiveClassId = classId,
 		UnlockedClasses = unlocked,
+		FactionId = if typeof(data.FactionId) == "string" then data.FactionId else nil,
+		GuildId = if typeof(data.GuildId) == "string" then data.GuildId else nil,
 		Level = math.max(1, math.floor(tonumber(data.Level) or defaults.Level)),
 		XP = math.max(0, math.floor(tonumber(data.XP) or defaults.XP)),
 		Aurels = math.max(0, math.floor(tonumber(data.Aurels) or defaults.Aurels)),
@@ -97,11 +108,21 @@ local function migrateProfile(raw: unknown): PlayerProfile
 			math.floor(tonumber(data.AlchemyLevel) or defaults.AlchemyLevel)
 		),
 		AlchemyXP = math.max(0, math.floor(tonumber(data.AlchemyXP) or defaults.AlchemyXP)),
+		EnchantingLevel = math.max(
+			1,
+			math.floor(tonumber(data.EnchantingLevel) or defaults.EnchantingLevel)
+		),
+		EnchantingXP = math.max(
+			0,
+			math.floor(tonumber(data.EnchantingXP) or defaults.EnchantingXP)
+		),
 		SkillMasteryRank = math.max(1, math.floor(masteryRank)),
 		SkillMasteryXP = math.max(0, math.floor(masteryXP)),
 		EquippedWeapon = if typeof(data.EquippedWeapon) == "string"
 			then data.EquippedWeapon
 			else defaults.EquippedWeapon,
+		EquippedArmor = if typeof(data.EquippedArmor) == "string" then data.EquippedArmor else nil,
+		WeaponEnchant = if typeof(data.WeaponEnchant) == "string" then data.WeaponEnchant else nil,
 		Inventory = if typeof(data.Inventory) == "table"
 			then table.clone(data.Inventory)
 			else defaults.Inventory,
@@ -165,7 +186,7 @@ function ProfileStoreService.Init(remotes: RemotesTable)
 
 	if game.PlaceId > 0 then
 		local ok, store = pcall(function()
-			return DataStoreService:GetDataStore("AscendantProfiles_v2")
+			return DataStoreService:GetDataStore("AscendantProfiles_v3")
 		end)
 		if ok then
 			dataStore = store

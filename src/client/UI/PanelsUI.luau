@@ -5,6 +5,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClassDefs = require(Shared.Definitions.ClassDefs)
+local CombatTuning = require(Shared.Config.CombatTuning)
+local EnchantDefs = require(Shared.Definitions.EnchantDefs)
 local ItemDefs = require(Shared.Definitions.ItemDefs)
 local QuestDefs = require(Shared.Definitions.QuestDefs)
 local RaceDefs = require(Shared.Definitions.RaceDefs)
@@ -12,97 +14,42 @@ local RecipeDefs = require(Shared.Definitions.RecipeDefs)
 local Remotes = require(Shared.Net.Remotes)
 
 local ProfileClientState = require(script.Parent.Parent.Controllers.ProfileClientState)
+local SocialPanelsUI = require(script.Parent.SocialPanelsUI)
+local UIStyle = require(script.Parent.UIStyle)
 
 type RemotesTable = Remotes.RemotesTable
-type PanelKind = "Gear" | "Forge" | "Alchemy" | "Classes" | "Shop" | "Quests" | "Party"
+type PanelKind =
+	"Gear"
+	| "Forge"
+	| "Alchemy"
+	| "Enchant"
+	| "Classes"
+	| "Shop"
+	| "Quests"
+	| "Party"
+	| "Guild"
+	| "Trade"
+	| "Waystones"
 
 local PanelsUI = {}
 
-local function addCorner(parent: GuiObject, radiusPx: number)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, radiusPx)
-	corner.Parent = parent
-end
-
-local function clearContent(container: ScrollingFrame)
-	for _, child in container:GetChildren() do
-		if child:IsA("GuiObject") then
-			child:Destroy()
-		end
-	end
-end
-
-local function addRow(
-	parent: ScrollingFrame,
-	order: number,
-	title: string,
-	subtitle: string,
-	btnText: string?,
-	onClick: (() -> ())?,
-	secondBtnText: string?,
-	onSecondClick: (() -> ())?
-)
-	local row = Instance.new("Frame")
-	row.Size = UDim2.new(1, -8, 0, 58)
-	row.LayoutOrder = order
-	row.BackgroundColor3 = Color3.fromRGB(24, 30, 42)
-	row.Parent = parent
-	addCorner(row, 8)
-
-	local rightPad = if secondBtnText then -194 elseif btnText then -104 else -16
-	local text = Instance.new("TextLabel")
-	text.Size = UDim2.new(1, rightPad, 1, -8)
-	text.Position = UDim2.fromOffset(10, 4)
-	text.BackgroundTransparency = 1
-	text.TextXAlignment = Enum.TextXAlignment.Left
-	text.Font = Enum.Font.GothamMedium
-	text.TextSize = 12
-	text.TextWrapped = true
-	text.TextColor3 = Color3.fromRGB(228, 238, 248)
-	text.Text = title .. "\n" .. subtitle
-	text.Parent = row
-
-	local function makeBtn(label: string, offsetRight: number, color: Color3, cb: () -> ())
-		local btn = Instance.new("TextButton")
-		btn.Size = UDim2.fromOffset(82, 34)
-		btn.AnchorPoint = Vector2.new(1, 0.5)
-		btn.Position = UDim2.new(1, offsetRight, 0.5, 0)
-		btn.BackgroundColor3 = color
-		btn.Font = Enum.Font.GothamBold
-		btn.TextSize = 12
-		btn.TextColor3 = Color3.fromRGB(240, 250, 255)
-		btn.Text = label
-		btn.Parent = row
-		addCorner(btn, 6)
-		btn.Activated:Connect(cb)
-	end
-
-	if btnText and onClick then
-		makeBtn(btnText, -8, Color3.fromRGB(36, 98, 134), onClick)
-	end
-	if secondBtnText and onSecondClick then
-		makeBtn(secondBtnText, -96, Color3.fromRGB(94, 72, 42), onSecondClick)
-	end
-end
-
 local function buildRacePicker(screen: ScreenGui, remotes: RemotesTable): Frame
 	local modal = Instance.new("Frame")
-	modal.Size = UDim2.fromOffset(470, 265)
+	modal.Size = UDim2.fromOffset(486, 275)
 	modal.AnchorPoint = Vector2.new(0.5, 0.5)
 	modal.Position = UDim2.fromScale(0.5, 0.5)
-	modal.BackgroundColor3 = Color3.fromRGB(12, 16, 24)
-	modal.BackgroundTransparency = 0.04
+	modal.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
 	modal.Visible = false
 	modal.ZIndex = 20
 	modal.Parent = screen
-	addCorner(modal, 12)
+	UIStyle.StylePanel(modal, 12, Color3.fromRGB(100, 215, 255))
 
 	local header = Instance.new("TextLabel")
 	header.Size = UDim2.new(1, -24, 0, 38)
 	header.Position = UDim2.fromOffset(12, 8)
 	header.BackgroundTransparency = 1
 	header.Font = Enum.Font.GothamBold
-	header.TextSize = 16
+	header.TextSize = 15
 	header.TextColor3 = Color3.fromRGB(120, 232, 255)
 	header.Text = "CHOOSE YOUR LINEAGE — ASCENDANT: REALMS OF ETERNITY"
 	header.ZIndex = 21
@@ -110,12 +57,12 @@ local function buildRacePicker(screen: ScreenGui, remotes: RemotesTable): Frame
 
 	for i, race in RaceDefs.List do
 		local card = Instance.new("Frame")
-		card.Size = UDim2.fromOffset(142, 198)
-		card.Position = UDim2.fromOffset(12 + (i - 1) * 152, 54)
+		card.Size = UDim2.fromOffset(148, 206)
+		card.Position = UDim2.fromOffset(12 + (i - 1) * 156, 54)
 		card.BackgroundColor3 = Color3.fromRGB(22, 28, 40)
 		card.ZIndex = 21
 		card.Parent = modal
-		addCorner(card, 8)
+		UIStyle.AddCorner(card, 8)
 
 		local title = Instance.new("TextLabel")
 		title.Size = UDim2.new(1, -12, 0, 26)
@@ -129,7 +76,7 @@ local function buildRacePicker(screen: ScreenGui, remotes: RemotesTable): Frame
 		title.Parent = card
 
 		local desc = Instance.new("TextLabel")
-		desc.Size = UDim2.new(1, -12, 0, 112)
+		desc.Size = UDim2.new(1, -12, 0, 120)
 		desc.Position = UDim2.fromOffset(6, 36)
 		desc.BackgroundTransparency = 1
 		desc.TextWrapped = true
@@ -137,7 +84,12 @@ local function buildRacePicker(screen: ScreenGui, remotes: RemotesTable): Frame
 		desc.Font = Enum.Font.Gotham
 		desc.TextSize = 11
 		desc.TextColor3 = Color3.fromRGB(220, 232, 244)
-		desc.Text = race.Lore .. "\n\nTrait:\n" .. race.BonusText
+		desc.Text = string.format(
+			"%s\n\nTrait: %s\n\nLv.4 Evo: %s",
+			race.Lore,
+			race.BonusText,
+			race.EvolvedName
+		)
 		desc.ZIndex = 22
 		desc.Parent = card
 
@@ -151,7 +103,7 @@ local function buildRacePicker(screen: ScreenGui, remotes: RemotesTable): Frame
 		pick.Text = "Select"
 		pick.ZIndex = 22
 		pick.Parent = card
-		addCorner(pick, 6)
+		UIStyle.AddCorner(pick, 6)
 		pick.Activated:Connect(function()
 			remotes.SelectRace:FireServer(race.Id)
 			modal.Visible = false
@@ -166,17 +118,17 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 	local raceModal = buildRacePicker(screen, remotes)
 
 	local toast = Instance.new("TextLabel")
-	toast.Size = UDim2.fromOffset(480, 32)
+	toast.Size = UDim2.fromOffset(500, 32)
 	toast.AnchorPoint = Vector2.new(0.5, 0)
 	toast.Position = UDim2.new(0.5, 0, 0, 50)
 	toast.BackgroundColor3 = Color3.fromRGB(16, 26, 38)
-	toast.BackgroundTransparency = 0.12
+	toast.BackgroundTransparency = 0.08
 	toast.Font = Enum.Font.GothamBold
 	toast.TextSize = 13
 	toast.TextColor3 = Color3.fromRGB(110, 238, 255)
 	toast.Visible = false
 	toast.Parent = screen
-	addCorner(toast, 8)
+	UIStyle.StylePanel(toast, 8, Color3.fromRGB(85, 200, 245))
 
 	local toastSeq = 0
 	local function showToast(msg: string)
@@ -192,14 +144,13 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 	end
 
 	local panel = Instance.new("Frame")
-	panel.Size = UDim2.fromOffset(450, 330)
+	panel.Size = UDim2.fromOffset(480, 360)
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.48)
 	panel.BackgroundColor3 = Color3.fromRGB(14, 18, 26)
-	panel.BackgroundTransparency = 0.06
 	panel.Visible = false
 	panel.Parent = screen
-	addCorner(panel, 10)
+	UIStyle.StylePanel(panel, 10, Color3.fromRGB(92, 186, 235))
 
 	local titleBar = Instance.new("TextLabel")
 	titleBar.Size = UDim2.new(1, -50, 0, 36)
@@ -221,7 +172,7 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 	closeBtn.TextColor3 = Color3.fromRGB(255, 195, 195)
 	closeBtn.Text = "X"
 	closeBtn.Parent = panel
-	addCorner(closeBtn, 6)
+	UIStyle.AddCorner(closeBtn, 6)
 
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.Size = UDim2.new(1, -20, 1, -54)
@@ -236,6 +187,11 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 	listLayout.Padding = UDim.new(0, 8)
 	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	listLayout.Parent = scroll
+
+	local function closePanel()
+		activePanel = nil
+		panel.Visible = false
+	end
 
 	local function renderRecipes(profession: "Smithing" | "Alchemy")
 		local profile = ProfileClientState.GetProfile()
@@ -255,7 +211,7 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 						string.format("%s %d/%d", ItemDefs[ing.ItemId].Name, owned, ing.Count)
 					)
 				end
-				addRow(
+				UIStyle.AddRow(
 					scroll,
 					order,
 					string.format(
@@ -268,7 +224,10 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 					if profession == "Alchemy" then "Brew" else "Forge",
 					function()
 						remotes.CraftRecipe:FireServer(recipe.Id)
-					end
+					end,
+					nil,
+					nil,
+					UIStyle.RarityColors[result.Rarity]
 				)
 				order += 1
 			end
@@ -281,7 +240,7 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 			return
 		end
 		panel.Visible = true
-		clearContent(scroll)
+		UIStyle.ClearChildren(scroll)
 
 		local profile = ProfileClientState.GetProfile()
 		if activePanel == "Gear" then
@@ -295,8 +254,9 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 				if count > 0 and item then
 					local btnLabel: string? = nil
 					local cb: (() -> ())? = nil
-					if item.Kind == "Weapon" then
+					if item.Kind == "Weapon" or item.Kind == "Armor" then
 						local equipped = profile.EquippedWeapon == itemId
+							or profile.EquippedArmor == itemId
 						btnLabel = if equipped then "Equipped" else "Equip"
 						if not equipped then
 							cb = function()
@@ -309,13 +269,16 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 							remotes.UseItem:FireServer(itemId)
 						end
 					end
-					addRow(
+					UIStyle.AddRow(
 						scroll,
 						order,
 						string.format("%s x%d", item.Name, count),
 						item.Description,
 						btnLabel,
-						cb
+						cb,
+						nil,
+						nil,
+						UIStyle.RarityColors[item.Rarity]
 					)
 					order += 1
 				end
@@ -324,16 +287,74 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 			renderRecipes("Smithing")
 		elseif activePanel == "Alchemy" then
 			renderRecipes("Alchemy")
+		elseif activePanel == "Enchant" then
+			titleBar.Text = if profile
+				then string.format("Runic Enchanting [N] · Lv.%d", profile.EnchantingLevel)
+				else "Runic Enchanting [N]"
+			for i, e in EnchantDefs.List do
+				local owned = if profile then (profile.Inventory[e.IngredientId] or 0) else 0
+				local active = profile and profile.WeaponEnchant == e.Id
+				UIStyle.AddRow(
+					scroll,
+					i,
+					e.Name .. (if active then " [ACTIVE]" else ""),
+					string.format(
+						"%s (%s %d/%d, %dA)",
+						e.Description,
+						ItemDefs[e.IngredientId].Name,
+						owned,
+						e.IngredientCount,
+						e.AurelsCost
+					),
+					if active then "Active" else "Imbue",
+					if active
+						then nil
+						else function()
+							remotes.EnchantWeapon:FireServer(e.Id)
+						end,
+					nil,
+					nil,
+					e.GlowColor
+				)
+			end
 		elseif activePanel == "Classes" then
-			titleBar.Text = "Combat Paths & Discovery [K]"
-			for i, cls in ClassDefs.List do
+			titleBar.Text = "Classes & Race Evolution [K]"
+			local order = 1
+			if profile then
+				local race = RaceDefs.ById[profile.RaceId]
+				local evoText = if profile.RaceEvolved
+					then ("EVOLVED: " .. race.EvolvedName .. " — " .. race.EvolvedBonusText)
+					else string.format(
+						"Evolve %s -> %s (Requires Lv.%d)",
+						race.Name,
+						race.EvolvedName,
+						CombatTuning.Progression.EvolutionRequiredLevel
+					)
+				UIStyle.AddRow(
+					scroll,
+					order,
+					"Lineage Evolution",
+					evoText,
+					if profile.RaceEvolved then "Max" else "Evolve",
+					if profile.RaceEvolved
+						then nil
+						else function()
+							remotes.EvolveRace:FireServer()
+						end,
+					nil,
+					nil,
+					race.AccentColor
+				)
+				order += 1
+			end
+			for _, cls in ClassDefs.List do
 				local unlocked = profile and profile.UnlockedClasses[cls.Id] == true
 				local active = profile and profile.ActiveClassId == cls.Id
 				local sub = if unlocked then cls.Description else ("LOCKED — " .. cls.UnlockHint)
 				local btnText = if active then "Active" elseif unlocked then "Switch" else nil
-				addRow(
+				UIStyle.AddRow(
 					scroll,
-					i,
+					order,
 					string.format("%s [%s]", cls.Name, cls.Rarity),
 					sub,
 					btnText,
@@ -341,8 +362,12 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 						then function()
 							remotes.SwitchClass:FireServer(cls.Id)
 						end
-						else nil
+						else nil,
+					nil,
+					nil,
+					cls.AccentColor
 				)
+				order += 1
 			end
 		elseif activePanel == "Shop" then
 			local aurels = if profile then profile.Aurels else 0
@@ -359,7 +384,7 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 							then ("Sell " .. tostring(item.SellPrice) .. "A")
 							else ""
 					)
-					addRow(
+					UIStyle.AddRow(
 						scroll,
 						order,
 						item.Name,
@@ -375,7 +400,8 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 							then function()
 								remotes.TradeShop:FireServer("Sell", itemId)
 							end
-							else nil
+							else nil,
+						UIStyle.RarityColors[item.Rarity]
 					)
 					order += 1
 				end
@@ -394,42 +420,27 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 						quest.RewardXP,
 						quest.RewardAurels
 					)
-				addRow(scroll, i, quest.Title .. " · " .. status, quest.ObjectiveText, nil, nil)
-			end
-		elseif activePanel == "Party" then
-			titleBar.Text = "Party & Multiplayer [P]"
-			addRow(
-				scroll,
-				1,
-				"Form New Party",
-				"Share enemy XP, Aurels, and quest credit with party allies.",
-				"Create",
-				function()
-					remotes.PartyAction:FireServer("Create")
-				end
-			)
-			addRow(
-				scroll,
-				2,
-				"Leave Current Party",
-				"Return to solo progression credit.",
-				"Leave",
-				function()
-					remotes.PartyAction:FireServer("Leave")
-				end
-			)
-			for idx, p in ProfileClientState.GetParties() do
-				addRow(
+				UIStyle.AddRow(
 					scroll,
-					2 + idx,
-					string.format("Party %s (Leader: %s)", p.Id, p.Leader),
-					"Members: " .. table.concat(p.Members, ", "),
-					"Join",
-					function()
-						remotes.PartyAction:FireServer("Join", p.Id)
-					end
+					i,
+					quest.Title .. " · " .. status,
+					quest.ObjectiveText,
+					nil,
+					nil
 				)
 			end
+		elseif activePanel == "Party" then
+			titleBar.Text = "Party [P]"
+			SocialPanelsUI.RenderParty(scroll, remotes)
+		elseif activePanel == "Guild" then
+			titleBar.Text = "Guilds, Factions & Territory [G]"
+			SocialPanelsUI.RenderGuilds(scroll, remotes)
+		elseif activePanel == "Trade" then
+			titleBar.Text = "Player Trade Escrow [Y]"
+			SocialPanelsUI.RenderTrade(scroll, remotes)
+		elseif activePanel == "Waystones" then
+			titleBar.Text = "Waystone Fast Travel [T]"
+			SocialPanelsUI.RenderWaystones(scroll, remotes, closePanel)
 		end
 	end
 
@@ -438,16 +449,12 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 		render()
 	end
 
-	closeBtn.Activated:Connect(function()
-		activePanel = nil
-		render()
-	end)
+	closeBtn.Activated:Connect(closePanel)
 
-	-- Menu rail pinned under top-right quality button
 	local rail = Instance.new("Frame")
-	rail.Size = UDim2.fromOffset(396, 66)
+	rail.Size = UDim2.fromOffset(396, 100)
 	rail.AnchorPoint = Vector2.new(1, 0)
-	rail.Position = UDim2.new(1, -16, 0, 60)
+	rail.Position = UDim2.new(1, -16, 0, 58)
 	rail.BackgroundTransparency = 1
 	rail.Parent = screen
 
@@ -461,22 +468,26 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 		{ Kind = "Gear", Label = "Bag [I]", Key = Enum.KeyCode.I },
 		{ Kind = "Forge", Label = "Forge [C]", Key = Enum.KeyCode.C },
 		{ Kind = "Alchemy", Label = "Alchemy [B]", Key = Enum.KeyCode.B },
-		{ Kind = "Classes", Label = "Classes [K]", Key = Enum.KeyCode.K },
+		{ Kind = "Enchant", Label = "Enchant [N]", Key = Enum.KeyCode.N },
+		{ Kind = "Classes", Label = "Class [K]", Key = Enum.KeyCode.K },
 		{ Kind = "Shop", Label = "Shop [M]", Key = Enum.KeyCode.M },
 		{ Kind = "Quests", Label = "Quests [J]", Key = Enum.KeyCode.J },
 		{ Kind = "Party", Label = "Party [P]", Key = Enum.KeyCode.P },
+		{ Kind = "Guild", Label = "Guild [G]", Key = Enum.KeyCode.G },
+		{ Kind = "Trade", Label = "Trade [Y]", Key = Enum.KeyCode.Y },
+		{ Kind = "Waystones", Label = "Travel [T]", Key = Enum.KeyCode.T },
 	}
 
 	for _, entry in buttons do
 		local btn = Instance.new("TextButton")
 		btn.BackgroundColor3 = Color3.fromRGB(20, 26, 38)
-		btn.BackgroundTransparency = 0.12
+		btn.BackgroundTransparency = 0.1
 		btn.Font = Enum.Font.GothamBold
 		btn.TextSize = 11
 		btn.TextColor3 = Color3.fromRGB(215, 232, 248)
 		btn.Text = entry.Label
 		btn.Parent = rail
-		addCorner(btn, 6)
+		UIStyle.AddCorner(btn, 6)
 		btn.Activated:Connect(function()
 			togglePanel(entry.Kind)
 		end)
@@ -507,6 +518,19 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 			render()
 		end
 	end)
+	ProfileClientState.OnGuild(function()
+		if activePanel == "Guild" then
+			render()
+		end
+	end)
+	ProfileClientState.OnTrade(function(session)
+		if session and not activePanel then
+			activePanel = "Trade"
+		end
+		if activePanel == "Trade" then
+			render()
+		end
+	end)
 	ProfileClientState.OnToast(function(msg: string)
 		if msg == "OPEN_FORGE" then
 			activePanel = "Forge"
@@ -514,8 +538,17 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 		elseif msg == "OPEN_ALCHEMY" then
 			activePanel = "Alchemy"
 			render()
+		elseif msg == "OPEN_ENCHANT" then
+			activePanel = "Enchant"
+			render()
 		elseif msg == "OPEN_SHOP" then
 			activePanel = "Shop"
+			render()
+		elseif msg == "OPEN_GUILD" then
+			activePanel = "Guild"
+			render()
+		elseif msg == "OPEN_WAYSTONES" then
+			activePanel = "Waystones"
 			render()
 		else
 			showToast(msg)

@@ -8,7 +8,7 @@ local GameTypes = require(Shared.Types.GameTypes)
 local Remotes = require(Shared.Net.Remotes)
 
 local CombatService = require(script.Parent.CombatService)
-local PartyService = require(script.Parent.PartyService)
+local PartyGuildService = require(script.Parent.PartyGuildService)
 local ProgressionService = require(script.Parent.ProgressionService)
 
 type EnemyArchetypeSpec = GameTypes.EnemyArchetypeSpec
@@ -64,7 +64,8 @@ local function resolveStrikeDamage(
 	radius: number,
 	damage: number,
 	crossMode: boolean
-)
+): boolean
+	local anyParried = false
 	for _, player in Players:GetPlayers() do
 		local char = player.Character
 		local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
@@ -84,15 +85,23 @@ local function resolveStrikeDamage(
 				else (flatDist <= radius)
 
 			if hit then
-				if CombatService.IsPlayerInvulnerable(player) then
+				local outcome, finalDmg = CombatService.EvaluateIncomingHit(player, damage)
+				if outcome == "Dodged" then
 					remotes.HitFeedback:FireClient(player, root.Position, 0, "Dodged")
+				elseif outcome == "Parried" then
+					anyParried = true
+					remotes.HitFeedback:FireClient(player, root.Position, 0, "Parried")
+				elseif outcome == "Guarded" then
+					hum:TakeDamage(finalDmg)
+					remotes.HitFeedback:FireClient(player, root.Position, finalDmg, "Guarded")
 				else
-					hum:TakeDamage(damage)
-					remotes.HitFeedback:FireClient(player, root.Position, damage, "PlayerHit")
+					hum:TakeDamage(finalDmg)
+					remotes.HitFeedback:FireClient(player, root.Position, finalDmg, "PlayerHit")
 				end
 			end
 		end
 	end
+	return anyParried
 end
 
 function EnemyService.StartEnemy(model: Model, spec: EnemyArchetypeSpec, remotes: RemotesTable)
@@ -106,12 +115,32 @@ function EnemyService.StartEnemy(model: Model, spec: EnemyArchetypeSpec, remotes
 	local floorY = homePos.Y - (root.Size.Y * 0.5) - 0.1
 	local patternIndex = 0
 
+	-- Burn DoT & Frostbite slow tick task
+	task.spawn(function()
+		while model.Parent do
+			task.wait(0.6)
+			if humanoid.Health > 0 then
+				local now = os.clock()
+				local frostUntil = (model:GetAttribute("FrostUntil") :: number?) or 0
+				humanoid.WalkSpeed = if now <= frostUntil
+					then spec.WalkSpeed * 0.65
+					else spec.WalkSpeed
+
+				local burnUntil = (model:GetAttribute("BurnUntil") :: number?) or 0
+				if now <= burnUntil then
+					humanoid:TakeDamage(5)
+					remotes.HitFeedback:FireAllClients(root.Position, 5, "Burn")
+				end
+			end
+		end
+	end)
+
 	task.spawn(function()
 		while model.Parent do
 			if humanoid.Health <= 0 then
 				setVisualState(model, "Recovery")
 				local contributors = CombatService.ConsumeContributors(model)
-				local recipients = PartyService.GetCreditRecipients(contributors)
+				local recipients = PartyGuildService.GetCreditRecipients(contributors)
 				if #recipients > 0 then
 					ProgressionService.RecordEnemyDefeat(
 						recipients,
@@ -122,7 +151,7 @@ function EnemyService.StartEnemy(model: Model, spec: EnemyArchetypeSpec, remotes
 					)
 				end
 
-				task.wait(4.5)
+				task.wait(5.0)
 				if model.Parent then
 					humanoid.Health = humanoid.MaxHealth
 					root.CFrame = CFrame.new(homePos)
@@ -150,6 +179,7 @@ function EnemyService.StartEnemy(model: Model, spec: EnemyArchetypeSpec, remotes
 
 			patternIndex += 1
 			local useCross = spec.AttackMode == "BossDual" and (patternIndex % 2 == 0)
+			local isFrost = spec.AttackMode == "FrostPulse"
 
 			humanoid:MoveTo(root.Position)
 			setVisualState(model, "Windup")
@@ -158,14 +188,13 @@ function EnemyService.StartEnemy(model: Model, spec: EnemyArchetypeSpec, remotes
 				then Vector3.new(targetPos.X, floorY, targetPos.Z)
 				else Vector3.new(root.Position.X, floorY, root.Position.Z)
 
-			local kind = if useCross then "BossCross" else "Windup"
-			remotes.EnemyTelegraph:FireAllClients(
-				kind,
-				strikeOrigin,
-				spec.SlamRadius,
-				spec.WindupSeconds
-			)
-			task.wait(spec.WindupSeconds)
+			local kind = if useCross then "BossCross" elseif isFrost then "FrostWindup" else "Windup"
+			local windupTime = if os.clock()
+					<= ((model:GetAttribute("FrostUntil") :: number?) or 0)
+				then spec.WindupSeconds * 1.25
+				else spec.WindupSeconds
+			remotes.EnemyTelegraph:FireAllClients(kind, strikeOrigin, spec.SlamRadius, windupTime)
+			task.wait(windupTime)
 
 			if humanoid.Health <= 0 or not model.Parent then
 				continue
@@ -182,21 +211,30 @@ function EnemyService.StartEnemy(model: Model, spec: EnemyArchetypeSpec, remotes
 				spec.SlamRadius,
 				0.26
 			)
-			resolveStrikeDamage(remotes, strikeOrigin, spec.SlamRadius, spec.SlamDamage, useCross)
-			task.wait(0.18)
+			local wasParried = resolveStrikeDamage(
+				remotes,
+				strikeOrigin,
+				spec.SlamRadius,
+				spec.SlamDamage,
+				useCross
+			)
+			task.wait(0.16)
 
 			if humanoid.Health <= 0 or not model.Parent then
 				continue
 			end
 
+			local exposedDuration = if wasParried
+				then spec.ExposedSeconds + 0.6
+				else spec.ExposedSeconds
 			setVisualState(model, "Exposed")
 			remotes.EnemyTelegraph:FireAllClients(
 				"Exposed",
 				Vector3.new(root.Position.X, floorY, root.Position.Z),
 				spec.SlamRadius,
-				spec.ExposedSeconds
+				exposedDuration
 			)
-			task.wait(spec.ExposedSeconds)
+			task.wait(exposedDuration)
 
 			if humanoid.Health <= 0 or not model.Parent then
 				continue

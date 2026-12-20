@@ -10,6 +10,7 @@ local ClassDefs = require(Shared.Definitions.ClassDefs)
 local CombatTuning = require(Shared.Config.CombatTuning)
 local Remotes = require(Shared.Net.Remotes)
 
+local PartyGuildService = require(script.Parent.PartyGuildService)
 local ProfileStoreService = require(script.Parent.Parent.Persistence.ProfileStoreService)
 local ProgressionService = require(script.Parent.ProgressionService)
 
@@ -20,7 +21,10 @@ local CombatService = {}
 local lastRequestAt: { [Player]: number } = {}
 local abilityReadyAt: { [Player]: { [string]: number } } = {}
 local lightReadyAt: { [Player]: number } = {}
+local heavyReadyAt: { [Player]: number } = {}
 local dodgeReadyAt: { [Player]: number } = {}
+local parryUntil: { [Player]: number } = {}
+local guarding: { [Player]: boolean } = {}
 local invulnerableUntil: { [Player]: number } = {}
 local enemyContributors: { [Model]: { [Player]: boolean } } = {}
 
@@ -66,6 +70,23 @@ local function passRateLimit(player: Player): boolean
 	return true
 end
 
+local function applyStatusToEnemy(
+	model: Model,
+	status: string,
+	attacker: Player,
+	remotes: RemotesTable
+)
+	if status == "Burn" then
+		model:SetAttribute("BurnUntil", os.clock() + 2.4)
+		model:SetAttribute("BurnAttacker", attacker.UserId)
+	elseif status == "Frostbite" then
+		model:SetAttribute("FrostUntil", os.clock() + 3.2)
+		if model.PrimaryPart then
+			remotes.HitFeedback:FireClient(attacker, model.PrimaryPart.Position, 0, "Frost")
+		end
+	end
+end
+
 local function applyAreaHits(
 	remotes: RemotesTable,
 	attacker: Player,
@@ -74,6 +95,7 @@ local function applyAreaHits(
 	boxSize: Vector3,
 	baseDamage: number,
 	counterMultiplier: number,
+	statusEffect: string?,
 	grantMastery: boolean
 )
 	local params = OverlapParams.new()
@@ -84,12 +106,41 @@ local function applyAreaHits(
 	local seenModels: { [Model]: boolean } = {}
 	local hitAny = false
 
+	local furyUntil = (casterModel:GetAttribute("FuryUntil") :: number?) or 0
+	local furyMult = if os.clock() <= furyUntil then 1.25 else 1.0
+	local profile = ProfileStoreService.Get(attacker)
+	local enchantId = if profile then profile.WeaponEnchant else nil
+
 	for _, part in parts do
 		local model = part:FindFirstAncestorOfClass("Model")
 		if model and not seenModels[model] then
 			seenModels[model] = true
 			local humanoid = model:FindFirstChildOfClass("Humanoid")
-			if humanoid and humanoid.Health > 0 and model:GetAttribute("CombatTarget") == true then
+			if not humanoid or humanoid.Health <= 0 then
+				continue
+			end
+
+			local targetPlayer = Players:GetPlayerFromCharacter(model)
+			if targetPlayer then
+				if
+					PartyGuildService.ArePvpOpponents(attacker, targetPlayer)
+					and not CombatService.IsPlayerInvulnerable(targetPlayer)
+				then
+					local pvpDmg = math.floor(baseDamage * 0.5 + 0.5)
+					humanoid:TakeDamage(pvpDmg)
+					local pRoot = model.PrimaryPart or part
+					remotes.HitFeedback:FireClient(attacker, pRoot.Position, pvpDmg, "Hit")
+					remotes.HitFeedback:FireClient(
+						targetPlayer,
+						pRoot.Position,
+						pvpDmg,
+						"PlayerHit"
+					)
+				end
+				continue
+			end
+
+			if model:GetAttribute("CombatTarget") == true then
 				hitAny = true
 				if not enemyContributors[model] then
 					enemyContributors[model] = {}
@@ -97,11 +148,31 @@ local function applyAreaHits(
 				enemyContributors[model][attacker] = true
 
 				local isExposed = model:GetAttribute("Exposed") == true
-				local mult = if isExposed then counterMultiplier else 1.0
+				local mult = (if isExposed then counterMultiplier else 1.0) * furyMult
 				local finalDamage = math.floor((baseDamage * mult) + 0.5)
 				humanoid:TakeDamage(finalDamage)
+
+				if statusEffect then
+					applyStatusToEnemy(model, statusEffect, attacker, remotes)
+				end
+				if enchantId == "EmberEdge" then
+					applyStatusToEnemy(model, "Burn", attacker, remotes)
+				elseif enchantId == "FrostRune" then
+					applyStatusToEnemy(model, "Frostbite", attacker, remotes)
+				elseif enchantId == "VampiricAether" then
+					local aHum = casterModel:FindFirstChildOfClass("Humanoid")
+					if aHum and aHum.Health > 0 then
+						aHum.Health = math.min(aHum.MaxHealth, aHum.Health + 4)
+					end
+					local curMana = (casterModel:GetAttribute("Mana") :: number?) or 0
+					casterModel:SetAttribute(
+						"Mana",
+						math.min(CombatTuning.Mana.MaxMana, curMana + 4)
+					)
+				end
+
 				local primary = model.PrimaryPart or part
-				local tag = if isExposed and mult > 1.0 then "Counter" else "Hit"
+				local tag = if isExposed and counterMultiplier > 1.0 then "Counter" else "Hit"
 				remotes.HitFeedback:FireClient(attacker, primary.Position, finalDamage, tag)
 			end
 		end
@@ -131,6 +202,25 @@ function CombatService.IsPlayerInvulnerable(player: Player): boolean
 	return os.clock() <= untilTime
 end
 
+function CombatService.EvaluateIncomingHit(
+	player: Player,
+	rawDamage: number
+): ("Dodged" | "Parried" | "Guarded" | "Hit", number)
+	if CombatService.IsPlayerInvulnerable(player) then
+		return "Dodged", 0
+	end
+	local now = os.clock()
+	if now <= (parryUntil[player] or 0) then
+		return "Parried", 0
+	end
+	local char = player.Character
+	local wardUntil = if char then ((char:GetAttribute("WardUntil") :: number?) or 0) else 0
+	if guarding[player] == true or now <= wardUntil then
+		return "Guarded", math.max(1, math.floor(rawDamage * CombatTuning.Combat.GuardDamageScale))
+	end
+	return "Hit", rawDamage
+end
+
 function CombatService.ConsumeContributors(model: Model): { [Player]: boolean }
 	local map = enemyContributors[model] or {}
 	enemyContributors[model] = nil
@@ -142,11 +232,14 @@ function CombatService.Init(remotes: RemotesTable)
 		lastRequestAt[player] = nil
 		abilityReadyAt[player] = nil
 		lightReadyAt[player] = nil
+		heavyReadyAt[player] = nil
 		dodgeReadyAt[player] = nil
+		parryUntil[player] = nil
+		guarding[player] = nil
 		invulnerableUntil[player] = nil
 	end)
 
-	-- Server-authoritative Mana regeneration loop
+	-- Server-authoritative Mana regen loop
 	task.spawn(function()
 		while true do
 			task.wait(0.25)
@@ -178,8 +271,24 @@ function CombatService.Init(remotes: RemotesTable)
 		if (now + CombatTuning.Security.CooldownGraceSeconds) < readyAt then
 			return
 		end
+		guarding[player] = false
 		dodgeReadyAt[player] = now + CombatTuning.Movement.DashCooldown
 		invulnerableUntil[player] = now + CombatTuning.Movement.DodgeIframeSeconds
+	end)
+
+	remotes.GuardState.OnServerEvent:Connect(function(player: Player, isDown: unknown)
+		if typeof(isDown) ~= "boolean" then
+			return
+		end
+		local character = getAliveCharacter(player)
+		if not character then
+			guarding[player] = false
+			return
+		end
+		guarding[player] = isDown
+		if isDown then
+			parryUntil[player] = os.clock() + CombatTuning.Combat.ParryWindowSeconds
+		end
 	end)
 
 	remotes.LightAttack.OnServerEvent:Connect(
@@ -221,10 +330,49 @@ function CombatService.Init(remotes: RemotesTable)
 				Vector3.new(stepSpec.WidthStuds, 8, stepSpec.RangeStuds),
 				totalDamage,
 				stepSpec.CounterMultiplier,
+				nil,
 				false
 			)
 		end
 	)
+
+	remotes.HeavyAttack.OnServerEvent:Connect(function(player: Player, rawDir: unknown)
+		if not passRateLimit(player) then
+			return
+		end
+		local now = os.clock()
+		if (now + CombatTuning.Security.CooldownGraceSeconds) < (heavyReadyAt[player] or 0) then
+			return
+		end
+		local character, _, rootPart = getAliveCharacter(player)
+		if not character or not rootPart then
+			return
+		end
+
+		heavyReadyAt[player] = now + CombatTuning.Combat.HeavyCooldown
+		local aimDir = sanitizeAimDirection(rawDir)
+			or Vector3.new(rootPart.CFrame.LookVector.X, 0, rootPart.CFrame.LookVector.Z).Unit
+
+		local totalDamage = CombatTuning.Combat.HeavyDamage
+			+ ProgressionService.GetWeaponDamageBonus(player)
+		local origin = rootPart.Position + aimDir * 1.8
+		local boxCFrame = CFrame.lookAt(
+			origin + aimDir * (CombatTuning.Combat.HeavyRange * 0.5),
+			origin + aimDir * 25
+		)
+		remotes.AttackEffect:FireAllClients(player, 4, origin, aimDir)
+		applyAreaHits(
+			remotes,
+			player,
+			character,
+			boxCFrame,
+			Vector3.new(CombatTuning.Combat.HeavyWidth, 9, CombatTuning.Combat.HeavyRange),
+			totalDamage,
+			CombatTuning.Combat.HeavyCounterMult,
+			nil,
+			true
+		)
+	end)
 
 	remotes.CastAbility.OnServerEvent:Connect(
 		function(player: Player, abilityId: unknown, rawDir: unknown)
@@ -270,6 +418,11 @@ function CombatService.Init(remotes: RemotesTable)
 			local cdScale = (player:GetAttribute("CooldownScale") :: number?) or 1.0
 			playerCooldowns[abilityId] = now + (spec.CooldownSeconds * cdScale)
 
+			if spec.StatusEffect == "Ward" then
+				character:SetAttribute("WardUntil", now + 4.0)
+				remotes.NotifyToast:FireClient(player, "Aegis Ward Active (50% DR for 4s)")
+			end
+
 			local aimDir = sanitizeAimDirection(rawDir)
 				or Vector3.new(rootPart.CFrame.LookVector.X, 0, rootPart.CFrame.LookVector.Z).Unit
 
@@ -287,7 +440,7 @@ function CombatService.Init(remotes: RemotesTable)
 				local castPos = rootPart.Position
 				local boxCFrame: CFrame
 				local boxSize: Vector3
-				if spec.Kind == "Nova" then
+				if spec.Kind == "Nova" or spec.Kind == "ShieldBurst" then
 					boxCFrame = CFrame.new(castPos)
 					boxSize = Vector3.new(spec.WidthStuds, 10, spec.WidthStuds)
 				else
@@ -306,6 +459,7 @@ function CombatService.Init(remotes: RemotesTable)
 					boxSize,
 					totalDamage,
 					spec.CounterMultiplier,
+					spec.StatusEffect,
 					true
 				)
 			end)

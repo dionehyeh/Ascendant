@@ -23,23 +23,31 @@ local remotesRef: RemotesTable
 local comboStep = 0
 local lastAttackAt = 0
 local nextAttackAt = 0
+local nextHeavyAt = 0
 
-local SLASH_ANGLES_DEG = { 24, -26, 0 }
+local SLASH_ANGLES_DEG = { 24, -26, 0, 0 }
 
 local function spawnSlashArc(origin: Vector3, dir: Vector3, stepIndex: number)
-	local stepSpec = CombatTuning.Combat.LightCombo[stepIndex]
+	local isHeavy = stepIndex == 4
+	local width = if isHeavy
+		then CombatTuning.Combat.HeavyWidth
+		else CombatTuning.Combat.LightCombo[stepIndex].WidthStuds
+	local range = if isHeavy
+		then CombatTuning.Combat.HeavyRange
+		else CombatTuning.Combat.LightCombo[stepIndex].RangeStuds
 	local roll = math.rad(SLASH_ANGLES_DEG[stepIndex] or 0)
 
 	local arc = Instance.new("Part")
 	arc.Name = "SwordSlashArc"
-	arc.Size = Vector3.new(stepSpec.WidthStuds, 0.45, stepSpec.RangeStuds * 0.6)
-	arc.CFrame = CFrame.lookAt(origin + dir * (stepSpec.RangeStuds * 0.45), origin + dir * 20)
+	arc.Size = Vector3.new(width, if isHeavy then 0.8 else 0.45, range * 0.65)
+	arc.CFrame = CFrame.lookAt(origin + dir * (range * 0.45), origin + dir * 20)
 		* CFrame.Angles(0, 0, roll)
 	arc.Anchored = true
 	arc.CanCollide = false
 	arc.Material = Enum.Material.Neon
-	arc.Color = if stepIndex == 3
-		then Color3.fromRGB(120, 235, 255)
+	arc.Color = if isHeavy
+		then Color3.fromRGB(255, 210, 88)
+		elseif stepIndex == 3 then Color3.fromRGB(120, 235, 255)
 		else Color3.fromRGB(235, 245, 255)
 	arc.Transparency = 0.15
 	arc.Parent = Workspace
@@ -47,7 +55,7 @@ local function spawnSlashArc(origin: Vector3, dir: Vector3, stepIndex: number)
 	TweenService:Create(
 		arc,
 		TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Size = arc.Size + Vector3.new(1.5, 0, 1.2), Transparency = 1 }
+		{ Size = arc.Size + Vector3.new(1.8, 0, 1.4), Transparency = 1 }
 	):Play()
 
 	task.delay(0.18, function()
@@ -63,7 +71,7 @@ local function spawnCallout(pos: Vector3, text: string, color: Color3, punch: nu
 	local anchor = Instance.new("Part")
 	anchor.Name = "CombatFeedbackAnchor"
 	anchor.Shape = Enum.PartType.Ball
-	anchor.Size = Vector3.new(2.2, 2.2, 2.2)
+	anchor.Size = Vector3.new(2.0, 2.0, 2.0)
 	anchor.Position = pos
 	anchor.Anchored = true
 	anchor.CanCollide = false
@@ -83,7 +91,7 @@ local function spawnCallout(pos: Vector3, text: string, color: Color3, punch: nu
 	burst:Emit(math.max(4, math.floor(14 * particleScale)))
 
 	local billboard = Instance.new("BillboardGui")
-	billboard.Size = UDim2.fromOffset(160, 44)
+	billboard.Size = UDim2.fromOffset(175, 44)
 	billboard.StudsOffset = Vector3.new(0, 3.4, 0)
 	billboard.AlwaysOnTop = true
 	billboard.Parent = anchor
@@ -144,6 +152,7 @@ local function spawnTelegraphVisual(kind: string, origin: Vector3, radius: numbe
 
 	local color = if kind == "Exposed"
 		then Color3.fromRGB(64, 232, 255)
+		elseif kind == "FrostWindup" then Color3.fromRGB(115, 200, 255)
 		elseif kind == "Strike" then Color3.fromRGB(255, 220, 120)
 		else Color3.fromRGB(255, 62, 46)
 
@@ -159,7 +168,7 @@ local function spawnTelegraphVisual(kind: string, origin: Vector3, radius: numbe
 	zone.Transparency = if kind == "Strike" then 0.2 else 0.62
 	zone.Parent = Workspace
 
-	if kind == "Windup" then
+	if kind == "Windup" or kind == "FrostWindup" then
 		local fill = zone:Clone()
 		fill.Size = Vector3.new(0.24, 1, 1)
 		fill.Transparency = 0.42
@@ -215,6 +224,36 @@ function CombatController.TriggerLightAttack(): boolean
 	return true
 end
 
+function CombatController.TriggerHeavyAttack(): boolean
+	local now = os.clock()
+	if now < nextHeavyAt then
+		return false
+	end
+	local character = Players.LocalPlayer.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if
+		not character
+		or not humanoid
+		or humanoid.Health <= 0
+		or not root
+		or not root:IsA("BasePart")
+	then
+		return false
+	end
+
+	nextHeavyAt = now + CombatTuning.Combat.HeavyCooldown
+	local aimDir = CameraController.GetFlatAimDirection(root.Position)
+	root.CFrame = CFrame.lookAt(root.Position, root.Position + aimDir)
+	MovementController.ApplyPlaneImpulse(aimDir, 34, 0.16)
+	remotesRef.HeavyAttack:FireServer(aimDir)
+	return true
+end
+
+function CombatController.GetHeavyCooldownRemaining(): number
+	return math.max(0, nextHeavyAt - os.clock())
+end
+
 function CombatController.Init(remotes: RemotesTable)
 	remotesRef = remotes
 
@@ -234,15 +273,29 @@ function CombatController.Init(remotes: RemotesTable)
 
 	remotes.HitFeedback.OnClientEvent:Connect(function(pos: Vector3, damage: number, tag: string)
 		if tag == "Counter" then
-			CameraController.AddFovPulse(4)
+			CameraController.AddFovPulse(5)
 			spawnCallout(
 				pos,
 				string.format("COUNTER! -%d", damage),
 				Color3.fromRGB(90, 240, 255),
 				0.75
 			)
+		elseif tag == "Parried" then
+			CameraController.AddFovPulse(6)
+			spawnCallout(pos, "PERFECT PARRY!", Color3.fromRGB(255, 224, 96), 0.65)
+		elseif tag == "Guarded" then
+			spawnCallout(
+				pos,
+				string.format("BLOCKED -%d", damage),
+				Color3.fromRGB(165, 200, 235),
+				0.25
+			)
 		elseif tag == "Dodged" then
 			spawnCallout(pos, "DODGED!", Color3.fromRGB(160, 255, 195), 0.25)
+		elseif tag == "Burn" then
+			spawnCallout(pos, string.format("BURN -%d", damage), Color3.fromRGB(255, 138, 56), 0)
+		elseif tag == "Frost" then
+			spawnCallout(pos, "FROSTBITE!", Color3.fromRGB(130, 232, 255), 0)
 		elseif tag == "PlayerHit" then
 			spawnCallout(pos, string.format("-%d", damage), Color3.fromRGB(255, 92, 82), 0.55)
 		else
@@ -265,6 +318,22 @@ function CombatController.Init(remotes: RemotesTable)
 			or input.KeyCode == Enum.KeyCode.ButtonX
 		then
 			CombatController.TriggerLightAttack()
+		elseif input.KeyCode == Enum.KeyCode.X then
+			CombatController.TriggerHeavyAttack()
+		elseif input.KeyCode == Enum.KeyCode.Z or input.KeyCode == Enum.KeyCode.ButtonL2 then
+			remotesRef.GuardState:FireServer(true)
+			if Players.LocalPlayer.Character then
+				ProceduralAnimController.PlayGuard(Players.LocalPlayer.Character, true)
+			end
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input: InputObject)
+		if input.KeyCode == Enum.KeyCode.Z or input.KeyCode == Enum.KeyCode.ButtonL2 then
+			remotesRef.GuardState:FireServer(false)
+			if Players.LocalPlayer.Character then
+				ProceduralAnimController.PlayGuard(Players.LocalPlayer.Character, false)
+			end
 		end
 	end)
 end

@@ -25,6 +25,13 @@ local function getShoulderMotor(character: Model): Motor6D?
 	return nil
 end
 
+local function ensureBaseC0(motor: Motor6D): CFrame
+	if not baseC0Map[motor] then
+		baseC0Map[motor] = motor.C0
+	end
+	return baseC0Map[motor]
+end
+
 local function setBladeTrail(character: Model, enabled: boolean)
 	local sword = character:FindFirstChild("EquippedBlade_TEMP_GREYBOX")
 	if not sword then
@@ -41,10 +48,7 @@ function ProceduralAnimController.PlaySlash(character: Model, stepIndex: number)
 	if not motor then
 		return
 	end
-	if not baseC0Map[motor] then
-		baseC0Map[motor] = motor.C0
-	end
-	local baseC0 = baseC0Map[motor]
+	local baseC0 = ensureBaseC0(motor)
 
 	swingSeq[character] = (swingSeq[character] or 0) + 1
 	local seq = swingSeq[character]
@@ -57,6 +61,10 @@ function ProceduralAnimController.PlaySlash(character: Model, stepIndex: number)
 	elseif stepIndex == 2 then
 		windupRot = CFrame.Angles(math.rad(45), math.rad(65), math.rad(-35))
 		followRot = CFrame.Angles(math.rad(55), math.rad(-65), math.rad(25))
+	elseif stepIndex == 4 then
+		-- Heavy Breaker overhead cleave
+		windupRot = CFrame.Angles(math.rad(165), 0, math.rad(-10))
+		followRot = CFrame.Angles(math.rad(-35), 0, math.rad(15))
 	else
 		windupRot = CFrame.Angles(math.rad(145), 0, 0)
 		followRot = CFrame.Angles(math.rad(-20), 0, 0)
@@ -65,12 +73,12 @@ function ProceduralAnimController.PlaySlash(character: Model, stepIndex: number)
 	setBladeTrail(character, true)
 	motor.C0 = baseC0 * windupRot
 	TweenService
-		:Create(motor, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		:Create(motor, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			C0 = baseC0 * followRot,
 		})
 		:Play()
 
-	task.delay(0.24, function()
+	task.delay(0.26, function()
 		if swingSeq[character] == seq and motor.Parent then
 			setBladeTrail(character, false)
 			TweenService
@@ -91,10 +99,7 @@ function ProceduralAnimController.PlayCast(character: Model, duration: number)
 	if not motor then
 		return
 	end
-	if not baseC0Map[motor] then
-		baseC0Map[motor] = motor.C0
-	end
-	local baseC0 = baseC0Map[motor]
+	local baseC0 = ensureBaseC0(motor)
 
 	swingSeq[character] = (swingSeq[character] or 0) + 1
 	local seq = swingSeq[character]
@@ -122,6 +127,24 @@ function ProceduralAnimController.PlayCast(character: Model, duration: number)
 				:Play()
 		end
 	end)
+end
+
+function ProceduralAnimController.PlayGuard(character: Model, active: boolean)
+	local motor = getShoulderMotor(character)
+	if not motor then
+		return
+	end
+	local baseC0 = ensureBaseC0(motor)
+	swingSeq[character] = (swingSeq[character] or 0) + 1
+
+	local target = if active
+		then baseC0 * CFrame.Angles(math.rad(78), math.rad(-55), math.rad(42))
+		else baseC0
+	TweenService
+		:Create(motor, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			C0 = target,
+		})
+		:Play()
 end
 
 return ProceduralAnimController

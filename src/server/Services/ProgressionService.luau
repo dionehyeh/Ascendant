@@ -7,15 +7,23 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClassDefs = require(Shared.Definitions.ClassDefs)
 local CombatTuning = require(Shared.Config.CombatTuning)
+local EnchantDefs = require(Shared.Definitions.EnchantDefs)
 local ItemDefs = require(Shared.Definitions.ItemDefs)
 local QuestDefs = require(Shared.Definitions.QuestDefs)
 local RaceDefs = require(Shared.Definitions.RaceDefs)
 local RecipeDefs = require(Shared.Definitions.RecipeDefs)
 local Remotes = require(Shared.Net.Remotes)
 
+local PartyGuildService = require(script.Parent.PartyGuildService)
 local ProfileStoreService = require(script.Parent.Parent.Persistence.ProfileStoreService)
 
 type RemotesTable = Remotes.RemotesTable
+
+local WAYSTONES: { { Id: string, Name: string, Dest: Vector3 } } = {
+	{ Id = "OutpostWaystone", Name = "Verdant Outpost Plaza", Dest = Vector3.new(0, 4, 36) },
+	{ Id = "FrostWaystone", Name = "Frostfang Ridge", Dest = Vector3.new(152, 4, -10) },
+	{ Id = "EmberWaystone", Name = "Emberpeak Caldera", Dest = Vector3.new(-152, 4, -10) },
+}
 
 local ProgressionService = {}
 
@@ -25,31 +33,41 @@ local function notify(player: Player, text: string)
 	remotesRef.NotifyToast:FireClient(player, text)
 end
 
-local function applyRaceStats(player: Player, character: Model)
+local function applyPlayerStats(player: Player, character: Model)
 	local profile = ProfileStoreService.Get(player)
 	if not profile then
 		return
 	end
 	local race = RaceDefs.ById[profile.RaceId] or RaceDefs.List[1]
-	player:SetAttribute("CooldownScale", race.CooldownScale)
-	player:SetAttribute("SpeedBonus", race.SpeedBonus)
+	local evolved = profile.RaceEvolved
+	local cdScale = if evolved and race.Id == "Astralborn" then 0.78 else race.CooldownScale
+	local speedBonus = race.SpeedBonus
+		+ (if evolved and race.Id == "Sylvan" then 3 elseif evolved then 2 else 0)
+	local raceHp = race.MaxHealthBonus
+		+ (if evolved and race.Id == "Drakkin" then 30 elseif evolved then 15 else 0)
+	local armorItem = if profile.EquippedArmor then ItemDefs[profile.EquippedArmor] else nil
+	local armorHp = if armorItem and armorItem.HealthBonus then armorItem.HealthBonus else 0
+
+	player:SetAttribute("CooldownScale", cdScale)
+	player:SetAttribute("SpeedBonus", speedBonus)
 
 	local hum = character:FindFirstChildOfClass("Humanoid")
 	if hum then
-		local maxHp = 100 + (profile.Level - 1) * 10 + race.MaxHealthBonus
+		local maxHp = 100 + (profile.Level - 1) * 10 + raceHp + armorHp
 		hum.MaxHealth = maxHp
 		hum.Health = math.min(hum.Health, maxHp)
-		hum.WalkSpeed = CombatTuning.Movement.BaseWalkSpeed + race.SpeedBonus
+		hum.WalkSpeed = CombatTuning.Movement.BaseWalkSpeed + speedBonus
 	end
 end
 
-local function attachWeaponVisual(character: Model, itemId: string)
+local function attachWeaponVisual(character: Model, itemId: string, enchantId: string?)
 	local existing = character:FindFirstChild("EquippedBlade_TEMP_GREYBOX")
 	if existing then
 		existing:Destroy()
 	end
 
 	local item = ItemDefs[itemId] or ItemDefs.StarterBlade
+	local enchant = if enchantId then EnchantDefs.ById[enchantId] else nil
 	local hand = character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")
 	if not hand or not hand:IsA("BasePart") then
 		return
@@ -70,7 +88,7 @@ local function attachWeaponVisual(character: Model, itemId: string)
 
 	local guard = Instance.new("Part")
 	guard.Name = "Guard"
-	guard.Size = Vector3.new(0.95, 0.22, 0.38)
+	guard.Size = Vector3.new(1.0, 0.22, 0.4)
 	guard.Color = Color3.fromRGB(205, 175, 105)
 	guard.Material = Enum.Material.Metal
 	guard.CanCollide = false
@@ -78,32 +96,36 @@ local function attachWeaponVisual(character: Model, itemId: string)
 	guard.CFrame = handle.CFrame * CFrame.new(0, 0.55, 0)
 	guard.Parent = sword
 
+	local bladeColor = if enchant
+		then enchant.GlowColor
+		else (item.BladeColor or Color3.fromRGB(200, 208, 220))
 	local blade = Instance.new("Part")
 	blade.Name = "Blade"
-	blade.Size = Vector3.new(0.26, 3.8, 0.1)
-	blade.Color = item.BladeColor or Color3.fromRGB(200, 208, 220)
-	blade.Material = item.BladeMaterial or Enum.Material.Metal
+	blade.Size = Vector3.new(0.28, 4.0, 0.1)
+	blade.Color = bladeColor
+	blade.Material = if enchant
+		then Enum.Material.Neon
+		else (item.BladeMaterial or Enum.Material.Metal)
 	blade.CanCollide = false
 	blade.Massless = true
-	blade.CFrame = handle.CFrame * CFrame.new(0, 2.5, 0)
+	blade.CFrame = handle.CFrame * CFrame.new(0, 2.55, 0)
 	blade.Parent = sword
 
-	-- Trail attachments for crisp anime slash ribbons
 	local baseAtt = Instance.new("Attachment")
 	baseAtt.Position = Vector3.new(0, -1.6, 0)
 	baseAtt.Parent = blade
 	local tipAtt = Instance.new("Attachment")
-	tipAtt.Position = Vector3.new(0, 1.85, 0)
+	tipAtt.Position = Vector3.new(0, 1.9, 0)
 	tipAtt.Parent = blade
 
 	local trail = Instance.new("Trail")
 	trail.Name = "BladeTrail"
 	trail.Attachment0 = baseAtt
 	trail.Attachment1 = tipAtt
-	trail.Color = ColorSequence.new(item.BladeColor or Color3.fromRGB(165, 230, 255))
+	trail.Color = ColorSequence.new(bladeColor)
 	trail.Lifetime = 0.22
 	trail.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.15),
+		NumberSequenceKeypoint.new(0, 0.12),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	trail.Enabled = false
@@ -141,7 +163,7 @@ local function advanceQuest(player: Player, targetType: string, targetId: string
 				notify(
 					player,
 					string.format(
-						"Quest Complete: %s (+%d XP, +%d Aurels)",
+						"Quest Complete: %s (+%d XP, +%dA)",
 						quest.Title,
 						quest.RewardXP,
 						quest.RewardAurels
@@ -172,15 +194,17 @@ function ProgressionService.GrantXP(player: Player, amount: number)
 	if not profile or amount <= 0 then
 		return
 	end
-	profile.XP += amount
+	local mult = if profile.FactionId == "DawnVanguard" then 1.1 else 1.0
+	profile.XP += math.floor(amount * mult + 0.5)
 	while profile.XP >= CombatTuning.Progression.XpForNextLevel(profile.Level) do
 		profile.XP -= CombatTuning.Progression.XpForNextLevel(profile.Level)
 		profile.Level += 1
 		if player.Character then
-			applyRaceStats(player, player.Character)
+			applyPlayerStats(player, player.Character)
 		end
 		notify(player, "LEVEL UP! Level " .. tostring(profile.Level) .. " (+10 HP, +2 Power)")
 	end
+	PartyGuildService.GrantGuildXP(player, math.floor(amount * 0.5))
 	ProfileStoreService.Sync(player)
 end
 
@@ -189,14 +213,15 @@ function ProgressionService.GrantSkillMasteryXP(player: Player, amount: number)
 	if not profile or amount <= 0 then
 		return
 	end
-	profile.SkillMasteryXP += amount
+	local mult = if profile.FactionId == "ArcaneConcord" then 1.15 else 1.0
+	profile.SkillMasteryXP += math.floor(amount * mult + 0.5)
 	local req = CombatTuning.Progression.SkillMasteryXpPerRank
 	while profile.SkillMasteryXP >= req do
 		profile.SkillMasteryXP -= req
 		profile.SkillMasteryRank += 1
 		notify(
 			player,
-			"Skill Mastery Rank " .. tostring(profile.SkillMasteryRank) .. " (+4 Skill Damage/rank)"
+			"Skill Mastery Rank " .. tostring(profile.SkillMasteryRank) .. " (+4 Skill Power/rank)"
 		)
 	end
 	ProfileStoreService.Sync(player)
@@ -230,23 +255,23 @@ function ProgressionService.RecordEnemyDefeat(
 	for _, player in recipients do
 		local profile = ProfileStoreService.Get(player)
 		if profile then
-			profile.Aurels += rewardAurels
+			local goldMult = if profile.FactionId == "IronSyndicate" then 1.12 else 1.0
+			local gold = math.floor(rewardAurels * goldMult + 0.5)
+			profile.Aurels += gold
 			if dropItemId and ItemDefs[dropItemId] then
 				profile.Inventory[dropItemId] = (profile.Inventory[dropItemId] or 0) + 1
 				notify(
 					player,
-					string.format(
-						"+%d XP · +%d Aurels · %s",
-						rewardXP,
-						rewardAurels,
-						ItemDefs[dropItemId].Name
-					)
+					string.format("+%d XP · +%dA · %s", rewardXP, gold, ItemDefs[dropItemId].Name)
 				)
 			else
-				notify(player, string.format("+%d XP · +%d Aurels", rewardXP, rewardAurels))
+				notify(player, string.format("+%d XP · +%dA", rewardXP, gold))
 			end
-			if enemyId == "Archon" then
-				unlockClass(player, "AstralSovereign", "Defeated the Archon of Ash")
+
+			if enemyId == "Stalker" then
+				unlockClass(player, "Shadowstalker", "Defeated a Ruin Stalker")
+			elseif enemyId == "Archon" or enemyId == "ChronoTitan" then
+				unlockClass(player, "AstralSovereign", "Vanquished a Sanctum/World Boss")
 			end
 			advanceQuest(player, "Defeat", enemyId, 1)
 			ProgressionService.GrantXP(player, rewardXP)
@@ -285,17 +310,43 @@ function ProgressionService.BindWorldInteractables(outpost: Folder)
 					local landmarkId = desc:GetAttribute("LandmarkId") :: string?
 					if landmarkId and not profile.Discoveries[landmarkId] then
 						profile.Discoveries[landmarkId] = true
-						notify(player, "Landmark Discovered: Ancient Shrine Obelisk (+45 XP)")
-						unlockClass(player, "Pyromancer", "Attuned to the Ancient Shrine Obelisk")
+						if landmarkId == "ShrineObelisk" then
+							unlockClass(player, "Pyromancer", "Attuned to Ancient Shrine Obelisk")
+						elseif landmarkId == "EmberAltar" then
+							unlockClass(
+								player,
+								"Shadowstalker",
+								"Attuned to Emberpeak Shadow Altar"
+							)
+						end
+						notify(player, "Landmark Discovered: " .. landmarkId .. " (+55 XP)")
 						advanceQuest(player, "Discover", landmarkId, 1)
-						ProgressionService.GrantXP(player, 45)
+						ProgressionService.GrantXP(player, 55)
 					else
-						notify(player, "Ancient Shrine Obelisk — arcane runes resonate calmly.")
+						notify(player, landmarkId .. " — mana runes pulse gently.")
 					end
+				elseif kind == "Waystone" then
+					local wid = desc:GetAttribute("LandmarkId") :: string?
+					if wid and not profile.Discoveries[wid] then
+						profile.Discoveries[wid] = true
+						if wid == "FrostWaystone" then
+							unlockClass(player, "Frostwarden", "Attuned to Frostfang Waystone")
+						end
+						advanceQuest(player, "Discover", wid, 1)
+						ProgressionService.GrantXP(player, 50)
+					end
+					remotesRef.NotifyToast:FireClient(player, "OPEN_WAYSTONES")
+				elseif kind == "TerritoryBanner" then
+					local tid = desc:GetAttribute("TerritoryId") :: string?
+					if tid then
+						PartyGuildService.ClaimTerritory(player, tid)
+					end
+				elseif kind == "TogglePvp" then
+					PartyGuildService.TogglePvp(player)
 				elseif kind == "NpcSmith" then
 					notify(
 						player,
-						'Master Kaelen: "Mine Ore [E], harvest Sunleaf, forge at Anvil [C], and challenge the Sanctum!"'
+						'Master Kaelen: "Hold [Z] to Parry slams, press [X] for Heavy Break, [T] for Waystones!"'
 					)
 				elseif kind == "NpcMerchant" then
 					remotesRef.NotifyToast:FireClient(player, "OPEN_SHOP")
@@ -303,6 +354,10 @@ function ProgressionService.BindWorldInteractables(outpost: Folder)
 					remotesRef.NotifyToast:FireClient(player, "OPEN_FORGE")
 				elseif kind == "AlchemyCauldron" then
 					remotesRef.NotifyToast:FireClient(player, "OPEN_ALCHEMY")
+				elseif kind == "EnchantAltar" then
+					remotesRef.NotifyToast:FireClient(player, "OPEN_ENCHANT")
+				elseif kind == "OpenGuild" then
+					remotesRef.NotifyToast:FireClient(player, "OPEN_GUILD")
 				elseif kind == "SanctumPortal" then
 					local dest = desc:GetAttribute("Destination") :: Vector3?
 					local char = player.Character
@@ -348,13 +403,13 @@ function ProgressionService.Init(remotes: RemotesTable)
 		player.CharacterAdded:Connect(function(character: Model)
 			task.wait(0.1)
 			character:SetAttribute("Mana", CombatTuning.Mana.MaxMana)
-			applyRaceStats(player, character)
-			attachWeaponVisual(character, profile.EquippedWeapon)
+			applyPlayerStats(player, character)
+			attachWeaponVisual(character, profile.EquippedWeapon, profile.WeaponEnchant)
 		end)
 		if player.Character then
 			player.Character:SetAttribute("Mana", CombatTuning.Mana.MaxMana)
-			applyRaceStats(player, player.Character)
-			attachWeaponVisual(player.Character, profile.EquippedWeapon)
+			applyPlayerStats(player, player.Character)
+			attachWeaponVisual(player.Character, profile.EquippedWeapon, profile.WeaponEnchant)
 		end
 	end)
 
@@ -362,8 +417,8 @@ function ProgressionService.Init(remotes: RemotesTable)
 		local profile = ProfileStoreService.Load(player)
 		if player.Character then
 			player.Character:SetAttribute("Mana", CombatTuning.Mana.MaxMana)
-			applyRaceStats(player, player.Character)
-			attachWeaponVisual(player.Character, profile.EquippedWeapon)
+			applyPlayerStats(player, player.Character)
+			attachWeaponVisual(player.Character, profile.EquippedWeapon, profile.WeaponEnchant)
 		end
 	end
 
@@ -378,7 +433,7 @@ function ProgressionService.Init(remotes: RemotesTable)
 		profile.RaceId = raceId
 		profile.RaceChosen = true
 		if player.Character then
-			applyRaceStats(player, player.Character)
+			applyPlayerStats(player, player.Character)
 		end
 		notify(
 			player,
@@ -388,6 +443,29 @@ function ProgressionService.Init(remotes: RemotesTable)
 				.. RaceDefs.ById[raceId].BonusText
 				.. ")"
 		)
+		ProfileStoreService.Sync(player)
+	end)
+
+	remotes.EvolveRace.OnServerEvent:Connect(function(player: Player)
+		local profile = ProfileStoreService.Get(player)
+		if not profile or profile.RaceEvolved then
+			return
+		end
+		if profile.Level < CombatTuning.Progression.EvolutionRequiredLevel then
+			notify(
+				player,
+				"Race Evolution requires Level "
+					.. tostring(CombatTuning.Progression.EvolutionRequiredLevel)
+					.. "+"
+			)
+			return
+		end
+		profile.RaceEvolved = true
+		local race = RaceDefs.ById[profile.RaceId]
+		if player.Character then
+			applyPlayerStats(player, player.Character)
+		end
+		notify(player, "EVOLVED into " .. race.EvolvedName .. " (" .. race.EvolvedBonusText .. ")!")
 		ProfileStoreService.Sync(player)
 	end)
 
@@ -465,7 +543,12 @@ function ProgressionService.Init(remotes: RemotesTable)
 		if resultItem.Kind == "Weapon" then
 			profile.EquippedWeapon = recipe.ResultItemId
 			if player.Character then
-				attachWeaponVisual(player.Character, profile.EquippedWeapon)
+				attachWeaponVisual(player.Character, profile.EquippedWeapon, profile.WeaponEnchant)
+			end
+		elseif resultItem.Kind == "Armor" then
+			profile.EquippedArmor = recipe.ResultItemId
+			if player.Character then
+				applyPlayerStats(player, player.Character)
 			end
 		end
 		if recipe.ResultItemId == "AstralEdge" then
@@ -477,23 +560,61 @@ function ProgressionService.Init(remotes: RemotesTable)
 		ProfileStoreService.Sync(player)
 	end)
 
+	remotes.EnchantWeapon.OnServerEvent:Connect(function(player: Player, enchantId: unknown)
+		if typeof(enchantId) ~= "string" then
+			return
+		end
+		local enchant = EnchantDefs.ById[enchantId]
+		local profile = ProfileStoreService.Get(player)
+		if not enchant or not profile or not isNearPart(player, "EnchantAltar") then
+			notify(player, "Stand near the Runic Enchanting Altar to enchant.")
+			return
+		end
+		if (profile.Inventory[enchant.IngredientId] or 0) < enchant.IngredientCount then
+			notify(player, "Missing " .. ItemDefs[enchant.IngredientId].Name)
+			return
+		end
+		if profile.Aurels < enchant.AurelsCost then
+			notify(player, "Requires " .. tostring(enchant.AurelsCost) .. " Aurels.")
+			return
+		end
+
+		profile.Inventory[enchant.IngredientId] -= enchant.IngredientCount
+		profile.Aurels -= enchant.AurelsCost
+		profile.WeaponEnchant = enchant.Id
+		profile.EnchantingXP += 60
+		if profile.EnchantingXP >= CombatTuning.Progression.ProfessionXpPerLevel then
+			profile.EnchantingXP -= CombatTuning.Progression.ProfessionXpPerLevel
+			profile.EnchantingLevel += 1
+		end
+		if player.Character then
+			attachWeaponVisual(player.Character, profile.EquippedWeapon, profile.WeaponEnchant)
+		end
+		notify(player, "Enchanted weapon with " .. enchant.Name .. "!")
+		ProfileStoreService.Sync(player)
+	end)
+
 	remotes.EquipItem.OnServerEvent:Connect(function(player: Player, itemId: unknown)
 		if typeof(itemId) ~= "string" then
 			return
 		end
 		local profile = ProfileStoreService.Get(player)
 		local item = ItemDefs[itemId]
-		if
-			not profile
-			or not item
-			or item.Kind ~= "Weapon"
-			or (profile.Inventory[itemId] or 0) < 1
-		then
+		if not profile or not item or (profile.Inventory[itemId] or 0) < 1 then
 			return
 		end
-		profile.EquippedWeapon = itemId
-		if player.Character then
-			attachWeaponVisual(player.Character, itemId)
+		if item.Kind == "Weapon" then
+			profile.EquippedWeapon = itemId
+			if player.Character then
+				attachWeaponVisual(player.Character, itemId, profile.WeaponEnchant)
+			end
+		elseif item.Kind == "Armor" then
+			profile.EquippedArmor = itemId
+			if player.Character then
+				applyPlayerStats(player, player.Character)
+			end
+		else
+			return
 		end
 		notify(player, "Equipped " .. item.Name)
 		ProfileStoreService.Sync(player)
@@ -533,6 +654,10 @@ function ProgressionService.Init(remotes: RemotesTable)
 			)
 			notify(player, string.format("%s (+%d Mana)", item.Name, item.ManaAmount))
 		end
+		if item.FurySeconds then
+			char:SetAttribute("FuryUntil", os.clock() + item.FurySeconds)
+			notify(player, string.format("%s (+25%% Power for %ds!)", item.Name, item.FurySeconds))
+		end
 		ProfileStoreService.Sync(player)
 	end)
 
@@ -555,11 +680,14 @@ function ProgressionService.Init(remotes: RemotesTable)
 				end
 				profile.Aurels -= item.BuyPrice
 				profile.Inventory[itemId] = (profile.Inventory[itemId] or 0) + 1
-				notify(player, string.format("Bought %s (-%d Aurels)", item.Name, item.BuyPrice))
+				notify(player, string.format("Bought %s (-%dA)", item.Name, item.BuyPrice))
 				ProfileStoreService.Sync(player)
 			elseif action == "Sell" and item.SellPrice > 0 then
-				if itemId == profile.EquippedWeapon and (profile.Inventory[itemId] or 0) <= 1 then
-					notify(player, "Unequip weapon before selling your last copy.")
+				if
+					(itemId == profile.EquippedWeapon or itemId == profile.EquippedArmor)
+					and (profile.Inventory[itemId] or 0) <= 1
+				then
+					notify(player, "Unequip item before selling your last copy.")
 					return
 				end
 				if (profile.Inventory[itemId] or 0) < 1 then
@@ -567,11 +695,29 @@ function ProgressionService.Init(remotes: RemotesTable)
 				end
 				profile.Inventory[itemId] -= 1
 				profile.Aurels += item.SellPrice
-				notify(player, string.format("Sold %s (+%d Aurels)", item.Name, item.SellPrice))
+				notify(player, string.format("Sold %s (+%dA)", item.Name, item.SellPrice))
 				ProfileStoreService.Sync(player)
 			end
 		end
 	)
+
+	remotes.FastTravel.OnServerEvent:Connect(function(player: Player, waystoneId: unknown)
+		if typeof(waystoneId) ~= "string" then
+			return
+		end
+		local char = player.Character
+		local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
+		if not root or not root:IsA("BasePart") then
+			return
+		end
+		for _, w in WAYSTONES do
+			if w.Id == waystoneId then
+				root.CFrame = CFrame.new(w.Dest)
+				notify(player, "Waystone Teleport: " .. w.Name)
+				return
+			end
+		end
+	end)
 end
 
 return ProgressionService

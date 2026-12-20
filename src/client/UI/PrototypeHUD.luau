@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClassDefs = require(Shared.Definitions.ClassDefs)
 local CombatTuning = require(Shared.Config.CombatTuning)
+local EnchantDefs = require(Shared.Definitions.EnchantDefs)
 local QuestDefs = require(Shared.Definitions.QuestDefs)
 local RaceDefs = require(Shared.Definitions.RaceDefs)
 local Remotes = require(Shared.Net.Remotes)
@@ -20,16 +21,11 @@ local GraphicsController = require(script.Parent.Parent.Controllers.GraphicsCont
 local MovementController = require(script.Parent.Parent.Controllers.MovementController)
 local ProfileClientState = require(script.Parent.Parent.Controllers.ProfileClientState)
 local PanelsUI = require(script.Parent.PanelsUI)
+local UIStyle = require(script.Parent.UIStyle)
 
 type RemotesTable = Remotes.RemotesTable
 
 local PrototypeHUD = {}
-
-local function addCorner(parent: GuiObject, radiusPx: number)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, radiusPx)
-	corner.Parent = parent
-end
 
 local function createBar(
 	parent: Instance,
@@ -41,16 +37,16 @@ local function createBar(
 	bg.Size = size
 	bg.Position = pos
 	bg.BackgroundColor3 = Color3.fromRGB(16, 20, 28)
-	bg.BackgroundTransparency = 0.15
+	bg.BackgroundTransparency = 0.1
 	bg.Parent = parent
-	addCorner(bg, 6)
+	UIStyle.AddCorner(bg, 6)
 
 	local fill = Instance.new("Frame")
 	fill.Size = UDim2.fromScale(1, 1)
 	fill.BackgroundColor3 = fillColor
 	fill.BorderSizePixel = 0
 	fill.Parent = bg
-	addCorner(fill, 6)
+	UIStyle.AddCorner(fill, 6)
 
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
@@ -104,29 +100,37 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 
 	PanelsUI.Init(screen, remotes)
 
-	-- Top-left Character Identity + Active Quest Tracker
+	-- Top-left Character Crest + Zone + Active Quest Tracker
 	local badge = Instance.new("Frame")
-	badge.Size = UDim2.fromOffset(330, 86)
+	badge.Size = UDim2.fromOffset(345, 98)
 	badge.Position = UDim2.fromOffset(16, 16)
 	badge.BackgroundColor3 = Color3.fromRGB(16, 20, 28)
-	badge.BackgroundTransparency = 0.16
 	badge.Parent = screen
-	addCorner(badge, 8)
+	UIStyle.StylePanel(badge, 8, Color3.fromRGB(85, 185, 232))
 
 	local identityLabel = Instance.new("TextLabel")
-	identityLabel.Size = UDim2.new(1, -16, 0, 26)
+	identityLabel.Size = UDim2.new(1, -16, 0, 22)
 	identityLabel.Position = UDim2.fromOffset(8, 6)
 	identityLabel.BackgroundTransparency = 1
 	identityLabel.TextXAlignment = Enum.TextXAlignment.Left
 	identityLabel.Font = Enum.Font.GothamBold
-	identityLabel.TextSize = 13
+	identityLabel.TextSize = 12
 	identityLabel.TextColor3 = Color3.fromRGB(120, 232, 255)
-	identityLabel.Text = "Sylvan Bladeweaver · Lv.1 · 40 Aurels"
 	identityLabel.Parent = badge
 
+	local zoneLabel = Instance.new("TextLabel")
+	zoneLabel.Size = UDim2.new(1, -16, 0, 18)
+	zoneLabel.Position = UDim2.fromOffset(8, 28)
+	zoneLabel.BackgroundTransparency = 1
+	zoneLabel.TextXAlignment = Enum.TextXAlignment.Left
+	zoneLabel.Font = Enum.Font.GothamBold
+	zoneLabel.TextSize = 11
+	zoneLabel.TextColor3 = Color3.fromRGB(255, 212, 118)
+	zoneLabel.Parent = badge
+
 	local questLabel = Instance.new("TextLabel")
-	questLabel.Size = UDim2.new(1, -16, 0, 48)
-	questLabel.Position = UDim2.fromOffset(8, 32)
+	questLabel.Size = UDim2.new(1, -16, 0, 46)
+	questLabel.Position = UDim2.fromOffset(8, 48)
 	questLabel.BackgroundTransparency = 1
 	questLabel.TextXAlignment = Enum.TextXAlignment.Left
 	questLabel.TextYAlignment = Enum.TextYAlignment.Top
@@ -139,50 +143,49 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 	-- Top-center Target/Boss Bar
 	local enemyBg, enemyFill, enemyLabel = createBar(
 		screen,
-		UDim2.new(0.5, -165, 0, 16),
-		UDim2.fromOffset(330, 26),
+		UDim2.new(0.5, -175, 0, 16),
+		UDim2.fromOffset(350, 26),
 		Color3.fromRGB(210, 72, 68)
 	)
 	enemyBg.Visible = false
 
-	-- Bottom-left Bars (XP, HP, Mana, Dodge)
+	-- Bottom-left Bars
 	local _, xpFill, xpLabel = createBar(
 		screen,
 		UDim2.new(0, 16, 1, -116),
-		UDim2.fromOffset(220, 18),
+		UDim2.fromOffset(226, 18),
 		Color3.fromRGB(145, 118, 245)
 	)
 	local _, hpFill, hpLabel = createBar(
 		screen,
 		UDim2.new(0, 16, 1, -92),
-		UDim2.fromOffset(220, 22),
+		UDim2.fromOffset(226, 22),
 		Color3.fromRGB(72, 198, 120)
 	)
 	local _, manaFill, manaLabel = createBar(
 		screen,
 		UDim2.new(0, 16, 1, -64),
-		UDim2.fromOffset(220, 20),
+		UDim2.fromOffset(226, 20),
 		Color3.fromRGB(56, 178, 255)
 	)
 	local _, dashFill, dashLabel = createBar(
 		screen,
 		UDim2.new(0, 16, 1, -36),
-		UDim2.fromOffset(170, 18),
+		UDim2.fromOffset(176, 18),
 		Color3.fromRGB(120, 235, 220)
 	)
 
 	-- Top-right Quality + FPS
 	local qualityButton = Instance.new("TextButton")
-	qualityButton.Size = UDim2.fromOffset(186, 36)
+	qualityButton.Size = UDim2.fromOffset(186, 34)
 	qualityButton.AnchorPoint = Vector2.new(1, 0)
 	qualityButton.Position = UDim2.new(1, -16, 0, 16)
 	qualityButton.BackgroundColor3 = Color3.fromRGB(18, 24, 34)
-	qualityButton.BackgroundTransparency = 0.15
 	qualityButton.Font = Enum.Font.GothamBold
-	qualityButton.TextSize = 13
+	qualityButton.TextSize = 12
 	qualityButton.TextColor3 = Color3.fromRGB(80, 220, 255)
 	qualityButton.Parent = screen
-	addCorner(qualityButton, 8)
+	UIStyle.StylePanel(qualityButton, 8, Color3.fromRGB(80, 185, 225))
 
 	local currentFps = 60
 	local frameCount = 0
@@ -208,17 +211,16 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 
 	-- Bottom-center Action Bar
 	local actionBar = Instance.new("Frame")
-	actionBar.Size = UDim2.fromOffset(568, 58)
+	actionBar.Size = UDim2.fromOffset(748, 58)
 	actionBar.AnchorPoint = Vector2.new(0.5, 1)
-	actionBar.Position = UDim2.new(0.5, 0, 1, -18)
+	actionBar.Position = UDim2.new(0.5, 0, 1, -16)
 	actionBar.BackgroundColor3 = Color3.fromRGB(16, 20, 28)
-	actionBar.BackgroundTransparency = 0.14
 	actionBar.Parent = screen
-	addCorner(actionBar, 10)
+	UIStyle.StylePanel(actionBar, 10, Color3.fromRGB(82, 175, 222))
 
 	local barLayout = Instance.new("UIListLayout")
 	barLayout.FillDirection = Enum.FillDirection.Horizontal
-	barLayout.Padding = UDim.new(0, 6)
+	barLayout.Padding = UDim.new(0, 5)
 	barLayout.VerticalAlignment = Enum.VerticalAlignment.Center
 	barLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	barLayout.Parent = actionBar
@@ -233,45 +235,56 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 		btn.Size = UDim2.fromOffset(width, 46)
 		btn.BackgroundColor3 = bgColor
 		btn.Font = Enum.Font.GothamBold
-		btn.TextSize = 11
+		btn.TextSize = 10
 		btn.TextWrapped = true
 		btn.TextColor3 = Color3.fromRGB(236, 248, 255)
 		btn.Text = text
 		btn.Parent = actionBar
-		addCorner(btn, 8)
+		UIStyle.AddCorner(btn, 7)
 		btn.Activated:Connect(cb)
 		return btn
 	end
 
-	local lockBtn = makeActionBtn(64, Color3.fromRGB(34, 42, 56), "Lock [F]", function()
+	local lockBtn = makeActionBtn(56, Color3.fromRGB(34, 42, 56), "Lock\n[F]", function()
 		CameraController.ToggleLock()
 	end)
-	local qBtn = makeActionBtn(104, Color3.fromRGB(28, 72, 98), "Skill [Q]", function()
+	local heavyBtn = makeActionBtn(64, Color3.fromRGB(72, 56, 36), "Break\n[X]", function()
+		CombatController.TriggerHeavyAttack()
+	end)
+	makeActionBtn(56, Color3.fromRGB(48, 58, 78), "Parry\n[Z]", function()
+		remotes.GuardState:FireServer(true)
+		task.delay(0.32, function()
+			remotes.GuardState:FireServer(false)
+		end)
+	end)
+	local qBtn = makeActionBtn(100, Color3.fromRGB(28, 72, 98), "Skill [Q]", function()
 		AbilityController.TriggerSlot("Q")
 	end)
-	local rBtn = makeActionBtn(104, Color3.fromRGB(38, 66, 98), "Skill [R]", function()
+	local rBtn = makeActionBtn(100, Color3.fromRGB(38, 66, 98), "Skill [R]", function()
 		AbilityController.TriggerSlot("R")
 	end)
-	local vBtn = makeActionBtn(96, Color3.fromRGB(86, 46, 118), "Ult [V]", function()
+	local vBtn = makeActionBtn(92, Color3.fromRGB(86, 46, 118), "Ult [V]", function()
 		AbilityController.TriggerSlot("V")
 	end)
 	vBtn.Visible = false
-	local hpPotBtn = makeActionBtn(54, Color3.fromRGB(40, 88, 62), "HP [1]", function()
+	local hpPotBtn = makeActionBtn(52, Color3.fromRGB(40, 88, 62), "HP [1]", function()
 		remotes.UseItem:FireServer("VitalityElixir")
 	end)
-	local mpPotBtn = makeActionBtn(54, Color3.fromRGB(36, 74, 108), "MP [2]", function()
+	local mpPotBtn = makeActionBtn(52, Color3.fromRGB(36, 74, 108), "MP [2]", function()
 		remotes.UseItem:FireServer("AetherDraught")
+	end)
+	local furyPotBtn = makeActionBtn(52, Color3.fromRGB(102, 58, 36), "Fury [3]", function()
+		remotes.UseItem:FireServer("FuryTonic")
 	end)
 
 	local infoCard = Instance.new("Frame")
-	infoCard.Size = UDim2.fromOffset(380, 175)
+	infoCard.Size = UDim2.fromOffset(400, 190)
 	infoCard.AnchorPoint = Vector2.new(0.5, 1)
-	infoCard.Position = UDim2.new(0.5, 0, 1, -86)
+	infoCard.Position = UDim2.new(0.5, 0, 1, -84)
 	infoCard.BackgroundColor3 = Color3.fromRGB(14, 18, 26)
-	infoCard.BackgroundTransparency = 0.06
 	infoCard.Visible = false
 	infoCard.Parent = screen
-	addCorner(infoCard, 10)
+	UIStyle.StylePanel(infoCard, 10, Color3.fromRGB(95, 200, 245))
 
 	local infoText = Instance.new("TextLabel")
 	infoText.Size = UDim2.new(1, -18, 1, -14)
@@ -291,7 +304,7 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 
 	if UserInputService.TouchEnabled then
 		local atkBtn = Instance.new("TextButton")
-		atkBtn.Size = UDim2.fromOffset(82, 82)
+		atkBtn.Size = UDim2.fromOffset(80, 80)
 		atkBtn.AnchorPoint = Vector2.new(1, 1)
 		atkBtn.Position = UDim2.new(1, -20, 1, -92)
 		atkBtn.BackgroundColor3 = Color3.fromRGB(48, 88, 128)
@@ -300,13 +313,13 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 		atkBtn.TextColor3 = Color3.fromRGB(235, 248, 255)
 		atkBtn.Text = "ATK"
 		atkBtn.Parent = screen
-		addCorner(atkBtn, 41)
+		UIStyle.AddCorner(atkBtn, 40)
 		atkBtn.Activated:Connect(function()
 			CombatController.TriggerLightAttack()
 		end)
 
 		local dashBtn = Instance.new("TextButton")
-		dashBtn.Size = UDim2.fromOffset(78, 48)
+		dashBtn.Size = UDim2.fromOffset(76, 46)
 		dashBtn.AnchorPoint = Vector2.new(1, 1)
 		dashBtn.Position = UDim2.new(1, -22, 1, -22)
 		dashBtn.BackgroundColor3 = Color3.fromRGB(24, 34, 48)
@@ -315,7 +328,7 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 		dashBtn.TextColor3 = Color3.fromRGB(225, 242, 255)
 		dashBtn.Text = "DODGE"
 		dashBtn.Parent = screen
-		addCorner(dashBtn, 12)
+		UIStyle.AddCorner(dashBtn, 12)
 		dashBtn.Activated:Connect(function()
 			MovementController.TriggerDash()
 		end)
@@ -331,20 +344,36 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 			refreshQualityText()
 		end
 
+		local char = localPlayer.Character
+		local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
+		local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
+		local playerPos = if root and root:IsA("BasePart") then root.Position else nil
+
 		local profile = ProfileClientState.GetProfile()
 		if profile then
 			local race = RaceDefs.ById[profile.RaceId]
+			local raceName = if race
+				then (if profile.RaceEvolved then race.EvolvedName else race.Name)
+				else profile.RaceId
 			local cls = ClassDefs.ById[profile.ActiveClassId]
+			local ench = if profile.WeaponEnchant and EnchantDefs.ById[profile.WeaponEnchant]
+				then (" · " .. EnchantDefs.ById[profile.WeaponEnchant].Name)
+				else ""
 			identityLabel.Text = string.format(
-				"%s %s · Lv.%d · %d Aurels",
-				if race then race.Name else profile.RaceId,
+				"%s %s · Lv.%d · %dA%s",
+				raceName,
 				if cls then cls.Name else profile.ActiveClassId,
 				profile.Level,
-				profile.Aurels
+				profile.Aurels,
+				ench
 			)
 
-			local nextQuestText =
-				"All Outpost Trials Complete — Challenge Archon or Forge Sovereign Blade!"
+			local pvpFlag = if localPlayer:GetAttribute("PvpOptIn") == true
+				then " · [DUEL PVP ON]"
+				else ""
+			zoneLabel.Text = ProfileClientState.GetZoneName(playerPos) .. pvpFlag
+
+			local nextQuestText = "All Trials Complete — Challenge Chrono Titan or Trade/Guild!"
 			for _, q in QuestDefs do
 				if not profile.CompletedQuests[q.Id] then
 					nextQuestText = string.format("Quest: %s\n%s", q.Title, q.ObjectiveText)
@@ -365,11 +394,9 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 
 			hpPotBtn.Text = string.format("HP [1]\nx%d", profile.Inventory.VitalityElixir or 0)
 			mpPotBtn.Text = string.format("MP [2]\nx%d", profile.Inventory.AetherDraught or 0)
+			furyPotBtn.Text = string.format("Fury[3]\nx%d", profile.Inventory.FuryTonic or 0)
 		end
 
-		local char = localPlayer.Character
-		local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
-		local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
 		if hum then
 			hpFill.Size =
 				UDim2.fromScale(math.clamp(hum.Health / math.max(1, hum.MaxHealth), 0, 1), 1)
@@ -388,6 +415,11 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 		dashLabel.Text = if dashRem > 0
 			then string.format("Dodge %.1fs", dashRem)
 			else "Dodge Ready [Shift]"
+
+		local heavyRem = CombatController.GetHeavyCooldownRemaining()
+		heavyBtn.Text = if heavyRem > 0
+			then string.format("Break\n%.1fs", heavyRem)
+			else "Break\n[X]"
 
 		local qSpec, rSpec, vSpec = AbilityController.GetActiveClassSkills()
 		local function updateSkillBtn(btn: TextButton, spec: any, key: string)
@@ -410,18 +442,14 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 
 		if infoCard.Visible then
 			infoText.Text = string.format(
-				"[Q] %s (%d MP, %.1fs CD): %s\nLimit: %s\n\n[R] %s (%d MP, %.1fs CD): %s\nLimit: %s%s",
+				"[Z] Hold Guard / Tap at impact for PERFECT PARRY (extends EXPOSED!).\n[X] Heavy Breaker: 1.75x Counter on EXPOSED.\n\n[Q] %s (%d MP): %s\n[R] %s (%d MP): %s%s",
 				qSpec.DisplayName,
 				qSpec.ManaCost,
-				qSpec.CooldownSeconds,
 				qSpec.Purpose,
-				qSpec.Limitation,
 				rSpec.DisplayName,
 				rSpec.ManaCost,
-				rSpec.CooldownSeconds,
 				rSpec.Purpose,
-				rSpec.Limitation,
-				if vSpec then ("\n\n[V] " .. vSpec.DisplayName .. ": " .. vSpec.Purpose) else ""
+				if vSpec then ("\n[V] " .. vSpec.DisplayName .. ": " .. vSpec.Purpose) else ""
 			)
 		end
 
@@ -431,7 +459,6 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 			else Color3.fromRGB(34, 42, 56)
 		lockBtn.Text = if locked then "Locked\n[F]" else "Lock\n[F]"
 
-		local playerPos = if root and root:IsA("BasePart") then root.Position else nil
 		local displayTarget = findActiveEnemyDisplay(playerPos)
 		if displayTarget then
 			local eHum = displayTarget:FindFirstChildOfClass("Humanoid")
@@ -443,7 +470,7 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 				local arch = (displayTarget:GetAttribute("ArchetypeId") :: string?) or "Enemy"
 				if state == "Windup" then
 					enemyFill.BackgroundColor3 = Color3.fromRGB(255, 62, 46)
-					enemyLabel.Text = arch .. " · WINDUP (DODGE!)"
+					enemyLabel.Text = arch .. " · WINDUP (DODGE or PARRY [Z]!)"
 				elseif state == "Exposed" then
 					enemyFill.BackgroundColor3 = Color3.fromRGB(72, 232, 255)
 					enemyLabel.Text = arch .. " · EXPOSED (COUNTER!)"

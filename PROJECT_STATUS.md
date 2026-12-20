@@ -1,6 +1,6 @@
 # Project Status
 
-**Current Phase:** Phase 5 — First Complete Region Slice (Races, Classes, Alchemy/Smithing, Shop, Sanctum Boss — Built; Pending Playtest)  
+**Current Phase:** Phase 5–8 Core Systems Complete (Multi-Region, 5 Classes, Race Evo, 3 Professions, Guilds/Territory, Trade, Bosses — Built; Pending Playtest)  
 **Target Budget:** ₹0  
 **Repository:** `https://github.com/dionehyeh/Ascendant.git`
 
@@ -30,12 +30,16 @@
 
 ## Active Blockers / Gate
 
-- **Phase 5 First Complete Region Slice built on Linux** (Vinegar + Rojo workflow; `Ascendant.rbxl` `55.9K` ready).
-- **Implemented Systems:** Procedural sword swings & blade trails, 3 selectable Races (`Sylvan`, `Drakkin`, `Astralborn`), 3 Classes (`Bladeweaver`, `Pyromancer`, rare `AstralSovereign` w/ `[V]` Ultimate), 5 skills w/ Mana, Smithing Forge & Alchemy Cauldron (`VitalityElixir` `[1]`, `AetherDraught` `[2]`), Merchant Lyra buy/sell (`Aurels` currency), Outpost Hall + Mana Stream Bridge + Ruined Shrine + Elevated **Shattered Sanctum Boss Arena** (`Archon of Ash` dual-pattern boss), Party shared credit, `SchemaVersion = 2` persistence w/ v1 migration.
+- **10-Iteration Feature Leap built on Linux** (`Ascendant.rbxl` ready to open and press Play).
+- **Implemented Systems:**
+  - **World & Art:** Multi-region world (`Verdant Outpost`, `Ruined Shrine`, `Frostfang Ridge`, `Emberpeak Caldera`, `Shattered Sanctum`, `Aetherial Duel Ring`) with timber-stone buildings, lantern posts, 3-cluster trees, fluted pillars, Waystones `[T]`, and articulated enemy/boss silhouettes.
+  - **Combat Depth:** 3-hit combo (`LMB`), Heavy Guard-Breaker (`[X]`), Guard & Perfect Parry (`[Z]` extending enemy `EXPOSED`), 9 class skills (`[Q]`/`[R]`/`[V]`), Status Effects (`Burn` DoT, `Frostbite` slow, `Ward` DR, `Fury` +25%).
+  - **Progression & Economy:** 3 Races w/ Lv.4 Evolution, 5 Classes (`Bladeweaver`, `Pyromancer`, `Frostwarden`, `Shadowstalker`, `AstralSovereign`), 3 Professions (Smithing Weapons+Armor, Alchemy Potions `[1]`/`[2]`/`[3]`, Runic Enchanting `[N]`), Merchant Shop `[M]`, Atomic Player-to-Player Trade `[Y]`.
+  - **Social & World Politics:** Parties `[P]`, Guilds & 3 Factions `[G]`, 2 Territory Banners (`ShrineBastion`, `FrostfangWatch`), Opt-In PvP Duel Ring, `Archon of Ash` & `Chrono Titan` World Boss, `SchemaVersion = 3`.
 - **Pending Live Playtest:** Reopen `Ascendant.rbxl` in Studio via Vinegar and hit **Play**.
 
 ## Next Steps
 
 1. Reopen `Ascendant.rbxl` in Studio (via Vinegar) and press **Play**.
-2. Pick Race on startup, gather Ore/Herbs/Shards `[E]`, craft at Forge `[C]` & Alchemy `[B]`, trade with Lyra `[M]`, inspect Obelisk to unlock Pyromancer `[K]`, and enter the purple Sanctum Portal to fight **Archon of Ash**.
-3. Report combat pacing, UI layout, or balance feedback before Phase 6 device profiling & public validation prep.
+2. Test `[Z]` Guard/Perfect Parry, `[X]` Heavy Breaker, `[T]` Waystone travel to Frostfang/Emberpeak, `[N]` Enchanting, `[G]` Guilds/Territory, and Boss encounters.
+3. Next polish pass: swap `_TEMP_GREYBOX` models with curated Creator Store Synty/R15 assets and run Phase 6 device FPS profiling (`Potato` vs `Ultra`).

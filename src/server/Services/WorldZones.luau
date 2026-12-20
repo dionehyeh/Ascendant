@@ -1,98 +1,127 @@
 --!strict
 
+local WorldArtHelper = require(script.Parent.WorldArtHelper)
+
 local WorldZones = {}
 
-function WorldZones.MakePart(props: {
-	Name: string,
-	Size: Vector3,
-	CFrame: CFrame,
-	Color: Color3,
-	Material: Enum.Material?,
-	Anchored: boolean?,
-	CanCollide: boolean?,
-	Shape: Enum.PartType?,
-	DetailTier: number?,
-	Parent: Instance,
-}): Part
-	local part = Instance.new("Part")
-	part.Name = props.Name
-	part.Size = props.Size
-	part.CFrame = props.CFrame
-	part.Color = props.Color
-	part.Material = props.Material or Enum.Material.SmoothPlastic
-	part.Anchored = if props.Anchored == nil then true else props.Anchored
-	part.CanCollide = if props.CanCollide == nil then true else props.CanCollide
-	if props.Shape then
-		part.Shape = props.Shape
-	end
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
-	if props.DetailTier then
-		part:SetAttribute("DetailTier", props.DetailTier)
-	end
-	part.Parent = props.Parent
-	return part
-end
-
-function WorldZones.AttachPrompt(
+local function buildWaystone(
 	parent: Instance,
-	actionText: string,
-	objectText: string,
-	attrs: { [string]: any }
+	pos: Vector3,
+	id: string,
+	title: string,
+	color: Color3
 )
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = actionText
-	prompt.ObjectText = objectText
-	prompt.HoldDuration = 0.2
-	prompt.MaxActivationDistance = 12
-	for k, v in attrs do
-		prompt:SetAttribute(k, v)
-	end
-	prompt.Parent = parent
+	WorldArtHelper.MakePart({
+		Name = id .. "_Base",
+		Size = Vector3.new(5.5, 1.2, 5.5),
+		CFrame = CFrame.new(pos + Vector3.new(0, 0.6, 0)),
+		Color = Color3.fromRGB(98, 104, 116),
+		Material = Enum.Material.Slate,
+		DetailTier = 1,
+		Parent = parent,
+	})
+	local spire = WorldArtHelper.MakePart({
+		Name = id,
+		Size = Vector3.new(2.2, 8.2, 2.2),
+		CFrame = CFrame.new(pos + Vector3.new(0, 5.2, 0)) * CFrame.Angles(0, math.rad(45), 0),
+		Color = color,
+		Material = Enum.Material.Neon,
+		DetailTier = 1,
+		Parent = parent,
+	})
+	WorldArtHelper.AddLight(spire, color, 24, 1.5)
+	WorldArtHelper.AttachPrompt(spire, "Waystone", title, {
+		InteractKind = "Waystone",
+		LandmarkId = id,
+	})
 end
 
-local function addLanternLight(parent: Instance, color: Color3, range: number)
-	local light = Instance.new("PointLight")
-	light.Color = color
-	light.Range = range
-	light.Brightness = 1.6
-	light:SetAttribute("GraphicsLight", true)
-	light.Parent = parent
+local function buildTerritoryBanner(
+	parent: Instance,
+	pos: Vector3,
+	territoryId: string,
+	title: string
+)
+	WorldArtHelper.MakePart({
+		Name = territoryId .. "_Pedestal",
+		Size = Vector3.new(7, 1.0, 7),
+		CFrame = CFrame.new(pos + Vector3.new(0, 0.5, 0)),
+		Color = Color3.fromRGB(88, 94, 106),
+		Material = Enum.Material.Slate,
+		DetailTier = 1,
+		Parent = parent,
+	})
+	local pole = WorldArtHelper.MakePart({
+		Name = territoryId .. "_Flag",
+		Size = Vector3.new(1.4, 11, 1.4),
+		CFrame = CFrame.new(pos + Vector3.new(0, 6.5, 0)),
+		Color = Color3.fromRGB(190, 196, 208),
+		Material = Enum.Material.Neon,
+		DetailTier = 1,
+		Parent = parent,
+	})
+	WorldArtHelper.AttachPrompt(pole, "Claim Banner", title .. " (Guild Territory)", {
+		InteractKind = "TerritoryBanner",
+		TerritoryId = territoryId,
+		TerritoryName = title,
+	})
 end
 
 function WorldZones.BuildTownAndBridge(root: Folder)
-	local makePart = WorldZones.MakePart
-	local attachPrompt = WorldZones.AttachPrompt
+	local makePart = WorldArtHelper.MakePart
+	local attachPrompt = WorldArtHelper.AttachPrompt
 
-	-- Cobblestone walkway linking Spawn -> Bridge -> Shrine
+	-- Cobblestone Avenue + Town Plaza
+	makePart({
+		Name = "TownPlazaStone",
+		Size = Vector3.new(44, 0.4, 42),
+		CFrame = CFrame.new(0, 0.2, 34),
+		Color = Color3.fromRGB(128, 132, 142),
+		Material = Enum.Material.Slate,
+		DetailTier = 1,
+		Parent = root,
+	})
 	makePart({
 		Name = "TownCobbleRoad",
-		Size = Vector3.new(12, 0.35, 62),
-		CFrame = CFrame.new(0, 0.2, 26),
-		Color = Color3.fromRGB(132, 136, 146),
+		Size = Vector3.new(12, 0.35, 58),
+		CFrame = CFrame.new(0, 0.22, 20),
+		Color = Color3.fromRGB(136, 140, 150),
 		Material = Enum.Material.Slate,
 		DetailTier = 1,
 		Parent = root,
 	})
 
-	-- Shimmering Mana Stream cutting across Z = 6
+	for _, xSide in { -8, 8 } do
+		WorldArtHelper.BuildLanternPost(
+			root,
+			Vector3.new(xSide, 0, 22),
+			Color3.fromRGB(255, 205, 115),
+			2
+		)
+		WorldArtHelper.BuildLanternPost(
+			root,
+			Vector3.new(xSide, 0, 44),
+			Color3.fromRGB(255, 205, 115),
+			2
+		)
+	end
+
+	-- Shimmering Mana Stream + Waterfall Drop (West Cliff)
 	makePart({
 		Name = "ManaStream",
-		Size = Vector3.new(276, 0.3, 10),
+		Size = Vector3.new(276, 0.3, 12),
 		CFrame = CFrame.new(0, 0.08, 6),
 		Color = Color3.fromRGB(64, 196, 232),
 		Material = Enum.Material.Glass,
+		Transparency = 0.25,
 		CanCollide = false,
 		DetailTier = 1,
 		Parent = root,
-	}).Transparency =
-		0.25
-
-	-- Stone Bridge over Mana Stream
+	})
 	makePart({
 		Name = "BridgeDeck",
-		Size = Vector3.new(14, 1.0, 14),
-		CFrame = CFrame.new(0, 0.65, 6),
+		Size = Vector3.new(14, 1.1, 16),
+		CFrame = CFrame.new(0, 0.7, 6),
 		Color = Color3.fromRGB(148, 144, 136),
 		Material = Enum.Material.Slate,
 		DetailTier = 1,
@@ -101,8 +130,8 @@ function WorldZones.BuildTownAndBridge(root: Folder)
 	for _, xSide in { -6.5, 6.5 } do
 		makePart({
 			Name = "BridgeRail",
-			Size = Vector3.new(1.0, 2.2, 14),
-			CFrame = CFrame.new(xSide, 2.0, 6),
+			Size = Vector3.new(1.0, 2.4, 16),
+			CFrame = CFrame.new(xSide, 2.2, 6),
 			Color = Color3.fromRGB(118, 122, 132),
 			Material = Enum.Material.Slate,
 			DetailTier = 2,
@@ -110,59 +139,49 @@ function WorldZones.BuildTownAndBridge(root: Folder)
 		})
 	end
 
-	-- Outpost Timber Hall (East of Spawn)
-	makePart({
-		Name = "OutpostHallBase",
-		Size = Vector3.new(24, 1.0, 18),
-		CFrame = CFrame.new(26, 0.5, 36),
-		Color = Color3.fromRGB(122, 114, 104),
-		Material = Enum.Material.Slate,
+	-- Guild & Outpost Timber Hall (East)
+	WorldArtHelper.BuildTimberBuilding(
+		root,
+		Vector3.new(26, 0, 38),
+		Vector3.new(22, 11, 16),
+		Color3.fromRGB(178, 92, 54)
+	)
+	local guildSteward = makePart({
+		Name = "GuildSteward_TEMP_GREYBOX",
+		Size = Vector3.new(2.2, 4.4, 1.3),
+		CFrame = CFrame.new(17, 2.7, 32),
+		Color = Color3.fromRGB(118, 136, 205),
 		DetailTier = 1,
 		Parent = root,
 	})
-	makePart({
-		Name = "OutpostHallWalls",
-		Size = Vector3.new(20, 10, 14),
-		CFrame = CFrame.new(26, 6.0, 36),
-		Color = Color3.fromRGB(224, 212, 190),
-		DetailTier = 1,
-		Parent = root,
-	})
-	makePart({
-		Name = "OutpostHallRoof",
-		Size = Vector3.new(24, 4.5, 18),
-		CFrame = CFrame.new(26, 13.0, 36),
-		Color = Color3.fromRGB(186, 112, 64),
-		DetailTier = 1,
-		Parent = root,
+	attachPrompt(guildSteward, "Guild Hall", "Guild & Faction Steward [G]", {
+		InteractKind = "OpenGuild",
 	})
 
-	-- Merchant Stall (Lyra)
-	makePart({
-		Name = "MerchantAwning",
-		Size = Vector3.new(10, 0.6, 7),
-		CFrame = CFrame.new(14, 6.5, 25),
-		Color = Color3.fromRGB(205, 92, 82),
-		DetailTier = 2,
-		Parent = root,
-	})
+	-- Merchant Lyra Stall (South-East)
+	WorldArtHelper.BuildTimberBuilding(
+		root,
+		Vector3.new(14, 0, 22),
+		Vector3.new(8, 5.5, 6),
+		Color3.fromRGB(196, 76, 76)
+	)
 	local merchant = makePart({
 		Name = "MerchantLyra_TEMP_GREYBOX",
 		Size = Vector3.new(2.2, 4.4, 1.3),
-		CFrame = CFrame.new(14, 2.7, 25),
+		CFrame = CFrame.new(14, 2.7, 17.5),
 		Color = Color3.fromRGB(195, 105, 138),
 		DetailTier = 1,
 		Parent = root,
 	})
-	attachPrompt(merchant, "Trade", "Merchant Lyra (Shop)", {
+	attachPrompt(merchant, "Trade", "Merchant Lyra [M]", {
 		InteractKind = "NpcMerchant",
 	})
 
-	-- Forge & Alchemy Courtyard (West of Spawn)
+	-- Forge, Enchanting Altar & Alchemy Courtyard (West)
 	makePart({
 		Name = "ForgePad",
-		Size = Vector3.new(22, 0.8, 18),
-		CFrame = CFrame.new(-22, 0.4, 24),
+		Size = Vector3.new(26, 0.8, 22),
+		CFrame = CFrame.new(-24, 0.4, 26),
 		Color = Color3.fromRGB(118, 104, 92),
 		Material = Enum.Material.Slate,
 		DetailTier = 1,
@@ -170,7 +189,7 @@ function WorldZones.BuildTownAndBridge(root: Folder)
 	})
 	local anvil = makePart({
 		Name = "ForgeAnvil",
-		Size = Vector3.new(3.2, 2.4, 2.0),
+		Size = Vector3.new(3.4, 2.4, 2.0),
 		CFrame = CFrame.new(-20, 2.0, 22),
 		Color = Color3.fromRGB(64, 70, 80),
 		Material = Enum.Material.Metal,
@@ -189,55 +208,75 @@ function WorldZones.BuildTownAndBridge(root: Folder)
 		DetailTier = 1,
 		Parent = root,
 	})
-	addLanternLight(embers, Color3.fromRGB(255, 145, 70), 22)
+	WorldArtHelper.AddLight(embers, Color3.fromRGB(255, 145, 70), 22, 1.5)
 
-	-- Alchemy Cauldron
 	local cauldron = makePart({
 		Name = "AlchemyCauldron",
 		Size = Vector3.new(3.0, 2.6, 3.0),
-		CFrame = CFrame.new(-24, 2.1, 30),
+		CFrame = CFrame.new(-24, 2.1, 31) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = Color3.fromRGB(72, 218, 145),
 		Material = Enum.Material.Neon,
 		Shape = Enum.PartType.Cylinder,
 		DetailTier = 1,
 		Parent = root,
 	})
-	cauldron.Orientation = Vector3.new(0, 0, 90)
 	attachPrompt(cauldron, "Brew Elixirs", "Alchemy Cauldron [B]", {
 		InteractKind = "AlchemyCauldron",
 	})
-	addLanternLight(cauldron, Color3.fromRGB(80, 235, 160), 18)
+	WorldArtHelper.AddLight(cauldron, Color3.fromRGB(80, 235, 160), 18, 1.4)
+
+	local enchantAltar = makePart({
+		Name = "EnchantAltar",
+		Size = Vector3.new(3.0, 3.2, 3.0),
+		CFrame = CFrame.new(-31, 2.0, 26),
+		Color = Color3.fromRGB(185, 112, 255),
+		Material = Enum.Material.Neon,
+		DetailTier = 1,
+		Parent = root,
+	})
+	attachPrompt(enchantAltar, "Enchant Weapon", "Runic Enchanting Altar [N]", {
+		InteractKind = "EnchantAltar",
+	})
+	WorldArtHelper.AddLight(enchantAltar, Color3.fromRGB(185, 112, 255), 20, 1.4)
 
 	local npcTorso = makePart({
 		Name = "MasterKaelen_TEMP_GREYBOX",
 		Size = Vector3.new(2.2, 4.4, 1.3),
-		CFrame = CFrame.new(-15, 3.0, 25) * CFrame.Angles(0, math.rad(-35), 0),
+		CFrame = CFrame.new(-15, 3.0, 24) * CFrame.Angles(0, math.rad(-35), 0),
 		Color = Color3.fromRGB(172, 112, 62),
 		DetailTier = 1,
 		Parent = root,
 	})
-	attachPrompt(npcTorso, "Talk", "Master Kaelen (Smith)", {
+	attachPrompt(npcTorso, "Talk", "Master Kaelen (Mentor)", {
 		InteractKind = "NpcSmith",
 	})
+
+	buildWaystone(
+		root,
+		Vector3.new(0, 0, 50),
+		"OutpostWaystone",
+		"Outpost Waystone [T]",
+		Color3.fromRGB(80, 220, 255)
+	)
 end
 
 function WorldZones.BuildShrineAndSanctum(root: Folder)
-	local makePart = WorldZones.MakePart
-	local attachPrompt = WorldZones.AttachPrompt
+	local makePart = WorldArtHelper.MakePart
+	local attachPrompt = WorldArtHelper.AttachPrompt
 
 	-- Shrine Plaza
 	makePart({
 		Name = "ShrinePlaza",
-		Size = Vector3.new(52, 1.2, 52),
-		CFrame = CFrame.new(0, 0.4, -26),
-		Color = Color3.fromRGB(122, 130, 142),
+		Size = Vector3.new(58, 1.2, 58),
+		CFrame = CFrame.new(0, 0.4, -28),
+		Color = Color3.fromRGB(118, 124, 136),
 		Material = Enum.Material.Slate,
 		DetailTier = 1,
 		Parent = root,
 	})
 	makePart({
 		Name = "ShrineRuneRing",
-		Size = Vector3.new(0.25, 14, 14),
+		Size = Vector3.new(0.25, 16, 16),
 		CFrame = CFrame.new(0, 1.05, -24) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = Color3.fromRGB(56, 212, 255),
 		Material = Enum.Material.Neon,
@@ -247,21 +286,13 @@ function WorldZones.BuildShrineAndSanctum(root: Folder)
 		Parent = root,
 	})
 
-	for _, xOffset in { -11, 11 } do
-		makePart({
-			Name = "ShrinePillar",
-			Size = Vector3.new(3.5, 16, 3.5),
-			CFrame = CFrame.new(xOffset, 8.8, -42),
-			Color = Color3.fromRGB(115, 122, 134),
-			Material = Enum.Material.Slate,
-			DetailTier = 1,
-			Parent = root,
-		})
+	for _, xOffset in { -14, 14 } do
+		WorldArtHelper.BuildRuinPillar(root, Vector3.new(xOffset, 1, -46), 14, 1)
 	end
 	makePart({
 		Name = "ShrineLintel",
-		Size = Vector3.new(28, 3.2, 4.2),
-		CFrame = CFrame.new(0, 18.2, -42),
+		Size = Vector3.new(34, 3.2, 4.4),
+		CFrame = CFrame.new(0, 18.2, -46),
 		Color = Color3.fromRGB(108, 116, 128),
 		Material = Enum.Material.Slate,
 		DetailTier = 1,
@@ -270,33 +301,35 @@ function WorldZones.BuildShrineAndSanctum(root: Folder)
 
 	local obelisk = makePart({
 		Name = "ShrineObelisk",
-		Size = Vector3.new(2.8, 9.5, 2.8),
-		CFrame = CFrame.new(-16, 5.2, -56),
+		Size = Vector3.new(2.8, 10.5, 2.8),
+		CFrame = CFrame.new(-18, 5.7, -62),
 		Color = Color3.fromRGB(72, 190, 225),
 		Material = Enum.Material.Neon,
 		DetailTier = 1,
 		Parent = root,
 	})
-	addLanternLight(obelisk, Color3.fromRGB(72, 210, 255), 24)
+	WorldArtHelper.AddLight(obelisk, Color3.fromRGB(72, 210, 255), 26, 1.6)
 	attachPrompt(obelisk, "Inspect", "Ancient Shrine Obelisk", {
 		InteractKind = "Landmark",
 		LandmarkId = "ShrineObelisk",
 	})
 
-	-- Sanctum Portal Gate (North-East behind Shrine)
+	buildTerritoryBanner(root, Vector3.new(22, 1, -40), "ShrineBastion", "Shrine Bastion")
+
+	-- Sanctum Portal
 	local enterPortal = makePart({
 		Name = "SanctumEnterPortal",
-		Size = Vector3.new(8, 12, 1.8),
-		CFrame = CFrame.new(16, 6.5, -56),
+		Size = Vector3.new(8.5, 13, 1.8),
+		CFrame = CFrame.new(18, 7.0, -62),
 		Color = Color3.fromRGB(180, 96, 255),
 		Material = Enum.Material.Neon,
+		Transparency = 0.25,
 		CanCollide = false,
 		DetailTier = 1,
 		Parent = root,
 	})
-	enterPortal.Transparency = 0.25
-	addLanternLight(enterPortal, Color3.fromRGB(190, 110, 255), 28)
-	attachPrompt(enterPortal, "Enter Dungeon", "Shattered Sanctum (Boss)", {
+	WorldArtHelper.AddLight(enterPortal, Color3.fromRGB(190, 110, 255), 28, 1.6)
+	attachPrompt(enterPortal, "Enter Dungeon", "Shattered Sanctum (Archon Boss)", {
 		InteractKind = "SanctumPortal",
 		Destination = Vector3.new(0, 86, -180),
 		ArrivalMessage = "Entered Shattered Sanctum — Challenge the Archon of Ash!",
@@ -305,46 +338,156 @@ function WorldZones.BuildShrineAndSanctum(root: Folder)
 	-- Elevated Shattered Sanctum Boss Arena (Y = 80, Z = -210)
 	makePart({
 		Name = "SanctumArenaFloor",
-		Size = Vector3.new(90, 4, 90),
+		Size = Vector3.new(94, 4, 94),
 		CFrame = CFrame.new(0, 80, -210),
-		Color = Color3.fromRGB(62, 66, 78),
+		Color = Color3.fromRGB(58, 62, 74),
 		Material = Enum.Material.Slate,
 		DetailTier = 1,
 		Parent = root,
 	})
 	for i = 0, 5 do
 		local ang = (i / 6) * math.pi * 2
-		local px = math.cos(ang) * 38
-		local pz = -210 + math.sin(ang) * 38
-		local pillar = makePart({
-			Name = "SanctumRuinPillar",
-			Size = Vector3.new(4, 18, 4),
-			CFrame = CFrame.new(px, 91, pz),
-			Color = Color3.fromRGB(84, 88, 102),
-			Material = Enum.Material.Slate,
-			DetailTier = 2,
-			Parent = root,
-		})
-		if i % 2 == 0 then
-			addLanternLight(pillar, Color3.fromRGB(255, 110, 72), 26)
-		end
+		local px = math.cos(ang) * 40
+		local pz = -210 + math.sin(ang) * 40
+		WorldArtHelper.BuildRuinPillar(root, Vector3.new(px, 82, pz), 16, 2)
 	end
 
 	local exitPortal = makePart({
 		Name = "SanctumExitPortal",
-		Size = Vector3.new(6, 10, 1.8),
-		CFrame = CFrame.new(0, 87, -172),
+		Size = Vector3.new(6.5, 11, 1.8),
+		CFrame = CFrame.new(0, 87, -170),
 		Color = Color3.fromRGB(72, 220, 255),
+		Material = Enum.Material.Neon,
+		Transparency = 0.25,
+		CanCollide = false,
+		DetailTier = 1,
+		Parent = root,
+	})
+	attachPrompt(exitPortal, "Return", "Return to Verdant Outpost", {
+		InteractKind = "SanctumPortal",
+		Destination = Vector3.new(0, 4, 34),
+		ArrivalMessage = "Returned to Verdant Outpost.",
+	})
+end
+
+function WorldZones.BuildFrostEmberAndColosseum(root: Folder)
+	local makePart = WorldArtHelper.MakePart
+	local attachPrompt = WorldArtHelper.AttachPrompt
+
+	-- REGION 2: Frostfang Ridge (East, X = +165)
+	makePart({
+		Name = "FrostBridge",
+		Size = Vector3.new(44, 1.5, 14),
+		CFrame = CFrame.new(118, 0.5, -18),
+		Color = Color3.fromRGB(145, 185, 212),
+		Material = Enum.Material.Slate,
+		DetailTier = 1,
+		Parent = root,
+	})
+	makePart({
+		Name = "FrostPlateau",
+		Size = Vector3.new(130, 4, 140),
+		CFrame = CFrame.new(195, -2, -25),
+		Color = Color3.fromRGB(208, 228, 245),
+		Material = Enum.Material.Snow,
+		DetailTier = 1,
+		Parent = root,
+	})
+	buildWaystone(
+		root,
+		Vector3.new(152, 0, -18),
+		"FrostWaystone",
+		"Frostfang Waystone [T]",
+		Color3.fromRGB(130, 232, 255)
+	)
+	buildTerritoryBanner(root, Vector3.new(186, 0, 8), "FrostfangWatch", "Frostfang Watch")
+
+	-- Chrono Titan World Boss Bluff (North Frostfang)
+	makePart({
+		Name = "ChronoAltar",
+		Size = Vector3.new(40, 1.2, 40),
+		CFrame = CFrame.new(210, 0.5, -66),
+		Color = Color3.fromRGB(88, 108, 138),
+		Material = Enum.Material.Slate,
+		DetailTier = 1,
+		Parent = root,
+	})
+	for _, ox in { -14, 14 } do
+		WorldArtHelper.BuildRuinPillar(root, Vector3.new(210 + ox, 1, -80), 12, 2)
+	end
+
+	-- REGION 3: Emberpeak Caldera (West, X = -165)
+	makePart({
+		Name = "EmberBridge",
+		Size = Vector3.new(44, 1.5, 14),
+		CFrame = CFrame.new(-118, 0.5, -18),
+		Color = Color3.fromRGB(92, 82, 84),
+		Material = Enum.Material.Slate,
+		DetailTier = 1,
+		Parent = root,
+	})
+	makePart({
+		Name = "EmberPlateau",
+		Size = Vector3.new(130, 4, 140),
+		CFrame = CFrame.new(-195, -2, -25),
+		Color = Color3.fromRGB(68, 56, 62),
+		Material = Enum.Material.Basalt,
+		DetailTier = 1,
+		Parent = root,
+	})
+	makePart({
+		Name = "CalderaLavaPool",
+		Size = Vector3.new(46, 0.4, 24),
+		CFrame = CFrame.new(-215, 0.1, -60),
+		Color = Color3.fromRGB(255, 98, 36),
 		Material = Enum.Material.Neon,
 		CanCollide = false,
 		DetailTier = 1,
 		Parent = root,
 	})
-	exitPortal.Transparency = 0.25
-	attachPrompt(exitPortal, "Return", "Return to Verdant Outpost", {
-		InteractKind = "SanctumPortal",
-		Destination = Vector3.new(0, 4, 24),
-		ArrivalMessage = "Returned to Verdant Outpost.",
+	local emberAltar = makePart({
+		Name = "EmberAltar",
+		Size = Vector3.new(3.2, 7.5, 3.2),
+		CFrame = CFrame.new(-168, 4.2, -45),
+		Color = Color3.fromRGB(255, 110, 48),
+		Material = Enum.Material.Neon,
+		DetailTier = 1,
+		Parent = root,
+	})
+	WorldArtHelper.AddLight(emberAltar, Color3.fromRGB(255, 115, 52), 26, 1.5)
+	attachPrompt(emberAltar, "Attune", "Emberpeak Shadow Altar", {
+		InteractKind = "Landmark",
+		LandmarkId = "EmberAltar",
+	})
+	buildWaystone(
+		root,
+		Vector3.new(-152, 0, -18),
+		"EmberWaystone",
+		"Emberpeak Waystone [T]",
+		Color3.fromRGB(255, 128, 58)
+	)
+
+	-- Opt-In PvP Duel Colosseum (South-East Outpost)
+	makePart({
+		Name = "ColosseumFloor",
+		Size = Vector3.new(54, 1.2, 54),
+		CFrame = CFrame.new(72, 0.4, 52),
+		Color = Color3.fromRGB(116, 110, 124),
+		Material = Enum.Material.Slate,
+		DetailTier = 1,
+		Parent = root,
+	})
+	local pvpPost = makePart({
+		Name = "ColosseumPvpPillar",
+		Size = Vector3.new(2.6, 6.5, 2.6),
+		CFrame = CFrame.new(50, 3.6, 52),
+		Color = Color3.fromRGB(235, 72, 92),
+		Material = Enum.Material.Neon,
+		DetailTier = 1,
+		Parent = root,
+	})
+	attachPrompt(pvpPost, "Toggle Duel PvP", "Aetherial Duel Ring (Opt-In)", {
+		InteractKind = "TogglePvp",
 	})
 end
 
