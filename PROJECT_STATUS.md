@@ -1,6 +1,6 @@
 # Project Status
 
-**Current Phase:** Phase 3–5 Vertical Slice (Progression, Smithing, Party, Multi-Enemy Outpost — Built; Pending Playtest)  
+**Current Phase:** Phase 5 — First Complete Region Slice (Races, Classes, Alchemy/Smithing, Shop, Sanctum Boss — Built; Pending Playtest)  
 **Target Budget:** ₹0  
 **Repository:** `https://github.com/dionehyeh/Ascendant.git`
 
@@ -30,15 +30,12 @@
 
 ## Active Blockers / Gate
 
-- **Phases 1–4 Vertical Slice built on Linux** (Vinegar + Rojo workflow; dual-boot Windows sync retired per `TD-006`).
-- **Pending Live Playtest:** Reopen `Ascendant.rbxl` in Studio via Vinegar and hit **Play** to test:
-  - Target Lock `[F]` with 3D diamond reticle (`LOCKED [F]`),
-  - Gathering (`IronVein` / `AstralCrystal`), Smithing (`ForgeAnvil` / `[C]`), visible equipped blades (`Bag [I]`),
-  - Level/XP + Astral Mastery scaling, Obelisk landmark discovery, `Master Kaelen` NPC prompt,
-  - Two telegraphed enemies (`Warden` Slam + `Stalker` Lunge), and `Party [P]` shared credit.
+- **Phase 5 First Complete Region Slice built on Linux** (Vinegar + Rojo workflow; `Ascendant.rbxl` `55.9K` ready).
+- **Implemented Systems:** Procedural sword swings & blade trails, 3 selectable Races (`Sylvan`, `Drakkin`, `Astralborn`), 3 Classes (`Bladeweaver`, `Pyromancer`, rare `AstralSovereign` w/ `[V]` Ultimate), 5 skills w/ Mana, Smithing Forge & Alchemy Cauldron (`VitalityElixir` `[1]`, `AetherDraught` `[2]`), Merchant Lyra buy/sell (`Aurels` currency), Outpost Hall + Mana Stream Bridge + Ruined Shrine + Elevated **Shattered Sanctum Boss Arena** (`Archon of Ash` dual-pattern boss), Party shared credit, `SchemaVersion = 2` persistence w/ v1 migration.
+- **Pending Live Playtest:** Reopen `Ascendant.rbxl` in Studio via Vinegar and hit **Play**.
 
 ## Next Steps
 
 1. Reopen `Ascendant.rbxl` in Studio (via Vinegar) and press **Play**.
-2. Test `F` Target Lock, `[E]` prompts on Ore/Crystals/NPC/Obelisk/Anvil, `[C]` Forge, `[I]` Equip Blade, and `[J]` Quests.
-3. Report balance, feel, or UI feedback before Phase 5 expansion (dungeons, player trading, additional regions).
+2. Pick Race on startup, gather Ore/Herbs/Shards `[E]`, craft at Forge `[C]` & Alchemy `[B]`, trade with Lyra `[M]`, inspect Obelisk to unlock Pyromancer `[K]`, and enter the purple Sanctum Portal to fight **Archon of Ash**.
+3. Report combat pacing, UI layout, or balance feedback before Phase 6 device profiling & public validation prep.

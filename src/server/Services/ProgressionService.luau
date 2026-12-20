@@ -5,9 +5,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local ClassDefs = require(Shared.Definitions.ClassDefs)
 local CombatTuning = require(Shared.Config.CombatTuning)
 local ItemDefs = require(Shared.Definitions.ItemDefs)
 local QuestDefs = require(Shared.Definitions.QuestDefs)
+local RaceDefs = require(Shared.Definitions.RaceDefs)
 local RecipeDefs = require(Shared.Definitions.RecipeDefs)
 local Remotes = require(Shared.Net.Remotes)
 
@@ -21,6 +23,24 @@ local remotesRef: RemotesTable
 
 local function notify(player: Player, text: string)
 	remotesRef.NotifyToast:FireClient(player, text)
+end
+
+local function applyRaceStats(player: Player, character: Model)
+	local profile = ProfileStoreService.Get(player)
+	if not profile then
+		return
+	end
+	local race = RaceDefs.ById[profile.RaceId] or RaceDefs.List[1]
+	player:SetAttribute("CooldownScale", race.CooldownScale)
+	player:SetAttribute("SpeedBonus", race.SpeedBonus)
+
+	local hum = character:FindFirstChildOfClass("Humanoid")
+	if hum then
+		local maxHp = 100 + (profile.Level - 1) * 10 + race.MaxHealthBonus
+		hum.MaxHealth = maxHp
+		hum.Health = math.min(hum.Health, maxHp)
+		hum.WalkSpeed = CombatTuning.Movement.BaseWalkSpeed + race.SpeedBonus
+	end
 end
 
 local function attachWeaponVisual(character: Model, itemId: string)
@@ -50,8 +70,8 @@ local function attachWeaponVisual(character: Model, itemId: string)
 
 	local guard = Instance.new("Part")
 	guard.Name = "Guard"
-	guard.Size = Vector3.new(0.9, 0.2, 0.36)
-	guard.Color = Color3.fromRGB(185, 165, 105)
+	guard.Size = Vector3.new(0.95, 0.22, 0.38)
+	guard.Color = Color3.fromRGB(205, 175, 105)
 	guard.Material = Enum.Material.Metal
 	guard.CanCollide = false
 	guard.Massless = true
@@ -60,13 +80,34 @@ local function attachWeaponVisual(character: Model, itemId: string)
 
 	local blade = Instance.new("Part")
 	blade.Name = "Blade"
-	blade.Size = Vector3.new(0.24, 3.6, 0.1)
+	blade.Size = Vector3.new(0.26, 3.8, 0.1)
 	blade.Color = item.BladeColor or Color3.fromRGB(200, 208, 220)
 	blade.Material = item.BladeMaterial or Enum.Material.Metal
 	blade.CanCollide = false
 	blade.Massless = true
-	blade.CFrame = handle.CFrame * CFrame.new(0, 2.4, 0)
+	blade.CFrame = handle.CFrame * CFrame.new(0, 2.5, 0)
 	blade.Parent = sword
+
+	-- Trail attachments for crisp anime slash ribbons
+	local baseAtt = Instance.new("Attachment")
+	baseAtt.Position = Vector3.new(0, -1.6, 0)
+	baseAtt.Parent = blade
+	local tipAtt = Instance.new("Attachment")
+	tipAtt.Position = Vector3.new(0, 1.85, 0)
+	tipAtt.Parent = blade
+
+	local trail = Instance.new("Trail")
+	trail.Name = "BladeTrail"
+	trail.Attachment0 = baseAtt
+	trail.Attachment1 = tipAtt
+	trail.Color = ColorSequence.new(item.BladeColor or Color3.fromRGB(165, 230, 255))
+	trail.Lifetime = 0.22
+	trail.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.15),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	trail.Enabled = false
+	trail.Parent = blade
 
 	for _, part in { handle, guard, blade } do
 		local weld = Instance.new("WeldConstraint")
@@ -96,14 +137,34 @@ local function advanceQuest(player: Player, targetType: string, targetId: string
 			profile.QuestProgress[quest.Id] = nextCount
 			if nextCount >= quest.RequiredCount then
 				profile.CompletedQuests[quest.Id] = true
+				profile.Aurels += quest.RewardAurels
 				notify(
 					player,
-					"Quest Complete: " .. quest.Title .. " (+" .. tostring(quest.RewardXP) .. " XP)"
+					string.format(
+						"Quest Complete: %s (+%d XP, +%d Aurels)",
+						quest.Title,
+						quest.RewardXP,
+						quest.RewardAurels
+					)
 				)
 				ProgressionService.GrantXP(player, quest.RewardXP)
 			end
 		end
 	end
+end
+
+local function unlockClass(player: Player, classId: string, reason: string)
+	local profile = ProfileStoreService.Get(player)
+	local classSpec = ClassDefs.ById[classId]
+	if not profile or not classSpec or profile.UnlockedClasses[classId] then
+		return
+	end
+	profile.UnlockedClasses[classId] = true
+	notify(
+		player,
+		string.format("CLASS DISCOVERED: %s (%s) — %s!", classSpec.Name, classSpec.Rarity, reason)
+	)
+	ProfileStoreService.Sync(player)
 end
 
 function ProgressionService.GrantXP(player: Player, amount: number)
@@ -115,24 +176,27 @@ function ProgressionService.GrantXP(player: Player, amount: number)
 	while profile.XP >= CombatTuning.Progression.XpForNextLevel(profile.Level) do
 		profile.XP -= CombatTuning.Progression.XpForNextLevel(profile.Level)
 		profile.Level += 1
-		notify(player, "LEVEL UP! You reached Level " .. tostring(profile.Level))
+		if player.Character then
+			applyRaceStats(player, player.Character)
+		end
+		notify(player, "LEVEL UP! Level " .. tostring(profile.Level) .. " (+10 HP, +2 Power)")
 	end
 	ProfileStoreService.Sync(player)
 end
 
-function ProgressionService.GrantAstralMasteryXP(player: Player, amount: number)
+function ProgressionService.GrantSkillMasteryXP(player: Player, amount: number)
 	local profile = ProfileStoreService.Get(player)
 	if not profile or amount <= 0 then
 		return
 	end
-	profile.AstralMasteryXP += amount
-	local req = CombatTuning.Progression.AstralMasteryXpPerRank
-	while profile.AstralMasteryXP >= req do
-		profile.AstralMasteryXP -= req
-		profile.AstralMasteryRank += 1
+	profile.SkillMasteryXP += amount
+	local req = CombatTuning.Progression.SkillMasteryXpPerRank
+	while profile.SkillMasteryXP >= req do
+		profile.SkillMasteryXP -= req
+		profile.SkillMasteryRank += 1
 		notify(
 			player,
-			"Astral Wave Mastery Rank " .. tostring(profile.AstralMasteryRank) .. " (+4 dmg/rank)"
+			"Skill Mastery Rank " .. tostring(profile.SkillMasteryRank) .. " (+4 Skill Damage/rank)"
 		)
 	end
 	ProfileStoreService.Sync(player)
@@ -145,35 +209,44 @@ function ProgressionService.GetWeaponDamageBonus(player: Player): number
 	end
 	local item = ItemDefs[profile.EquippedWeapon]
 	local weaponBonus = if item then item.DamageBonus else 0
-	local levelBonus = (profile.Level - 1) * 2
-	return weaponBonus + levelBonus
+	return weaponBonus + (profile.Level - 1) * 2
 end
 
-function ProgressionService.GetAstralBonus(player: Player): number
+function ProgressionService.GetSkillMasteryBonus(player: Player): number
 	local profile = ProfileStoreService.Get(player)
 	if not profile then
 		return 0
 	end
-	return (profile.AstralMasteryRank - 1) * 4
+	return (profile.SkillMasteryRank - 1) * 4
 end
 
 function ProgressionService.RecordEnemyDefeat(
 	recipients: { Player },
 	enemyId: string,
 	rewardXP: number,
+	rewardAurels: number,
 	dropItemId: string?
 )
 	for _, player in recipients do
 		local profile = ProfileStoreService.Get(player)
 		if profile then
+			profile.Aurels += rewardAurels
 			if dropItemId and ItemDefs[dropItemId] then
 				profile.Inventory[dropItemId] = (profile.Inventory[dropItemId] or 0) + 1
 				notify(
 					player,
-					"+" .. tostring(rewardXP) .. " XP · Found " .. ItemDefs[dropItemId].Name
+					string.format(
+						"+%d XP · +%d Aurels · %s",
+						rewardXP,
+						rewardAurels,
+						ItemDefs[dropItemId].Name
+					)
 				)
 			else
-				notify(player, "+" .. tostring(rewardXP) .. " XP")
+				notify(player, string.format("+%d XP · +%d Aurels", rewardXP, rewardAurels))
+			end
+			if enemyId == "Archon" then
+				unlockClass(player, "AstralSovereign", "Defeated the Archon of Ash")
 			end
 			advanceQuest(player, "Defeat", enemyId, 1)
 			ProgressionService.GrantXP(player, rewardXP)
@@ -212,19 +285,35 @@ function ProgressionService.BindWorldInteractables(outpost: Folder)
 					local landmarkId = desc:GetAttribute("LandmarkId") :: string?
 					if landmarkId and not profile.Discoveries[landmarkId] then
 						profile.Discoveries[landmarkId] = true
-						notify(player, "Landmark Discovered: Ancient Shrine Obelisk (+40 XP)")
+						notify(player, "Landmark Discovered: Ancient Shrine Obelisk (+45 XP)")
+						unlockClass(player, "Pyromancer", "Attuned to the Ancient Shrine Obelisk")
 						advanceQuest(player, "Discover", landmarkId, 1)
-						ProgressionService.GrantXP(player, 40)
+						ProgressionService.GrantXP(player, 45)
 					else
-						notify(player, "Ancient Shrine Obelisk — runes hum with old astral mana.")
+						notify(player, "Ancient Shrine Obelisk — arcane runes resonate calmly.")
 					end
 				elseif kind == "NpcSmith" then
 					notify(
 						player,
-						'Master Kaelen: "Mine Verdant Ore, dodge the Warden\'s slam, and forge at my Anvil [C]."'
+						'Master Kaelen: "Mine Ore [E], harvest Sunleaf, forge at Anvil [C], and challenge the Sanctum!"'
 					)
+				elseif kind == "NpcMerchant" then
+					remotesRef.NotifyToast:FireClient(player, "OPEN_SHOP")
 				elseif kind == "ForgeAnvil" then
 					remotesRef.NotifyToast:FireClient(player, "OPEN_FORGE")
+				elseif kind == "AlchemyCauldron" then
+					remotesRef.NotifyToast:FireClient(player, "OPEN_ALCHEMY")
+				elseif kind == "SanctumPortal" then
+					local dest = desc:GetAttribute("Destination") :: Vector3?
+					local char = player.Character
+					local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
+					if dest and root and root:IsA("BasePart") then
+						root.CFrame = CFrame.new(dest)
+						notify(
+							player,
+							(desc:GetAttribute("ArrivalMessage") :: string?) or "Entered new zone"
+						)
+					end
 				end
 			end)
 		end
@@ -240,15 +329,15 @@ local function findRecipe(recipeId: string)
 	return nil
 end
 
-local function isNearForge(player: Player): boolean
+local function isNearPart(player: Player, partName: string): boolean
 	local outpost = Workspace:FindFirstChild("VerdantOutpost")
-	local anvil = if outpost then outpost:FindFirstChild("ForgeAnvil") else nil
+	local target = if outpost then outpost:FindFirstChild(partName, true) else nil
 	local char = player.Character
 	local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
-	if not anvil or not anvil:IsA("BasePart") or not root or not root:IsA("BasePart") then
+	if not target or not target:IsA("BasePart") or not root or not root:IsA("BasePart") then
 		return false
 	end
-	return (anvil.Position - root.Position).Magnitude <= CombatTuning.Security.MaxInteractDistance
+	return (target.Position - root.Position).Magnitude <= CombatTuning.Security.MaxInteractDistance
 end
 
 function ProgressionService.Init(remotes: RemotesTable)
@@ -258,9 +347,13 @@ function ProgressionService.Init(remotes: RemotesTable)
 		local profile = ProfileStoreService.Load(player)
 		player.CharacterAdded:Connect(function(character: Model)
 			task.wait(0.1)
+			character:SetAttribute("Mana", CombatTuning.Mana.MaxMana)
+			applyRaceStats(player, character)
 			attachWeaponVisual(character, profile.EquippedWeapon)
 		end)
 		if player.Character then
+			player.Character:SetAttribute("Mana", CombatTuning.Mana.MaxMana)
+			applyRaceStats(player, player.Character)
 			attachWeaponVisual(player.Character, profile.EquippedWeapon)
 		end
 	end)
@@ -268,9 +361,49 @@ function ProgressionService.Init(remotes: RemotesTable)
 	for _, player in Players:GetPlayers() do
 		local profile = ProfileStoreService.Load(player)
 		if player.Character then
+			player.Character:SetAttribute("Mana", CombatTuning.Mana.MaxMana)
+			applyRaceStats(player, player.Character)
 			attachWeaponVisual(player.Character, profile.EquippedWeapon)
 		end
 	end
+
+	remotes.SelectRace.OnServerEvent:Connect(function(player: Player, raceId: unknown)
+		if typeof(raceId) ~= "string" or not RaceDefs.ById[raceId] then
+			return
+		end
+		local profile = ProfileStoreService.Get(player)
+		if not profile then
+			return
+		end
+		profile.RaceId = raceId
+		profile.RaceChosen = true
+		if player.Character then
+			applyRaceStats(player, player.Character)
+		end
+		notify(
+			player,
+			"Lineage Chosen: "
+				.. RaceDefs.ById[raceId].Name
+				.. " ("
+				.. RaceDefs.ById[raceId].BonusText
+				.. ")"
+		)
+		ProfileStoreService.Sync(player)
+	end)
+
+	remotes.SwitchClass.OnServerEvent:Connect(function(player: Player, classId: unknown)
+		if typeof(classId) ~= "string" then
+			return
+		end
+		local profile = ProfileStoreService.Get(player)
+		local spec = ClassDefs.ById[classId]
+		if not profile or not spec or not profile.UnlockedClasses[classId] then
+			return
+		end
+		profile.ActiveClassId = classId
+		notify(player, "Switched Combat Path: " .. spec.Name)
+		ProfileStoreService.Sync(player)
+	end)
 
 	remotes.CraftRecipe.OnServerEvent:Connect(function(player: Player, recipeId: unknown)
 		if typeof(recipeId) ~= "string" then
@@ -278,12 +411,26 @@ function ProgressionService.Init(remotes: RemotesTable)
 		end
 		local recipe = findRecipe(recipeId)
 		local profile = ProfileStoreService.Get(player)
-		if not recipe or not profile or not isNearForge(player) then
-			notify(player, "Stand near the Forge Anvil to craft.")
+		if not recipe or not profile then
 			return
 		end
-		if profile.SmithingLevel < recipe.RequiredLevel then
-			notify(player, "Requires Smithing Lv." .. tostring(recipe.RequiredLevel))
+
+		local stationName = if recipe.Profession == "Alchemy"
+			then "AlchemyCauldron"
+			else "ForgeAnvil"
+		if not isNearPart(player, stationName) then
+			notify(player, "Stand near the " .. stationName .. " to craft.")
+			return
+		end
+
+		local profLevel = if recipe.Profession == "Alchemy"
+			then profile.AlchemyLevel
+			else profile.SmithingLevel
+		if profLevel < recipe.RequiredLevel then
+			notify(
+				player,
+				string.format("Requires %s Lv.%d", recipe.Profession, recipe.RequiredLevel)
+			)
 			return
 		end
 		for _, ing in recipe.Ingredients do
@@ -296,19 +443,36 @@ function ProgressionService.Init(remotes: RemotesTable)
 			profile.Inventory[ing.ItemId] -= ing.Count
 		end
 
-		profile.Inventory[recipe.ResultItemId] = (profile.Inventory[recipe.ResultItemId] or 0) + 1
-		profile.SmithingXP += recipe.SmithingXP
-		while profile.SmithingXP >= CombatTuning.Progression.SmithingXpPerLevel do
-			profile.SmithingXP -= CombatTuning.Progression.SmithingXpPerLevel
-			profile.SmithingLevel += 1
-			notify(player, "Smithing Level " .. tostring(profile.SmithingLevel) .. "!")
+		profile.Inventory[recipe.ResultItemId] = (profile.Inventory[recipe.ResultItemId] or 0)
+			+ recipe.ResultCount
+		if recipe.Profession == "Alchemy" then
+			profile.AlchemyXP += recipe.ProfessionXP
+			while profile.AlchemyXP >= CombatTuning.Progression.ProfessionXpPerLevel do
+				profile.AlchemyXP -= CombatTuning.Progression.ProfessionXpPerLevel
+				profile.AlchemyLevel += 1
+				notify(player, "Alchemy Level " .. tostring(profile.AlchemyLevel) .. "!")
+			end
+		else
+			profile.SmithingXP += recipe.ProfessionXP
+			while profile.SmithingXP >= CombatTuning.Progression.ProfessionXpPerLevel do
+				profile.SmithingXP -= CombatTuning.Progression.ProfessionXpPerLevel
+				profile.SmithingLevel += 1
+				notify(player, "Smithing Level " .. tostring(profile.SmithingLevel) .. "!")
+			end
 		end
 
-		profile.EquippedWeapon = recipe.ResultItemId
-		if player.Character then
-			attachWeaponVisual(player.Character, profile.EquippedWeapon)
+		local resultItem = ItemDefs[recipe.ResultItemId]
+		if resultItem.Kind == "Weapon" then
+			profile.EquippedWeapon = recipe.ResultItemId
+			if player.Character then
+				attachWeaponVisual(player.Character, profile.EquippedWeapon)
+			end
 		end
-		notify(player, "Forged & Equipped: " .. ItemDefs[recipe.ResultItemId].Name)
+		if recipe.ResultItemId == "AstralEdge" then
+			unlockClass(player, "AstralSovereign", "Forged the Astral Edge")
+		end
+
+		notify(player, string.format("Crafted: %s x%d", resultItem.Name, recipe.ResultCount))
 		advanceQuest(player, "Craft", recipe.ResultItemId, 1)
 		ProfileStoreService.Sync(player)
 	end)
@@ -334,6 +498,80 @@ function ProgressionService.Init(remotes: RemotesTable)
 		notify(player, "Equipped " .. item.Name)
 		ProfileStoreService.Sync(player)
 	end)
+
+	remotes.UseItem.OnServerEvent:Connect(function(player: Player, itemId: unknown)
+		if typeof(itemId) ~= "string" then
+			return
+		end
+		local profile = ProfileStoreService.Get(player)
+		local item = ItemDefs[itemId]
+		local char = player.Character
+		local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
+		if
+			not profile
+			or not item
+			or item.Kind ~= "Consumable"
+			or not char
+			or not hum
+			or hum.Health <= 0
+		then
+			return
+		end
+		if (profile.Inventory[itemId] or 0) < 1 then
+			return
+		end
+		profile.Inventory[itemId] -= 1
+		if item.HealAmount then
+			hum.Health = math.min(hum.MaxHealth, hum.Health + item.HealAmount)
+			notify(player, string.format("%s (+%d HP)", item.Name, item.HealAmount))
+		end
+		if item.ManaAmount then
+			local curMana = (char:GetAttribute("Mana") :: number?) or 0
+			char:SetAttribute(
+				"Mana",
+				math.min(CombatTuning.Mana.MaxMana, curMana + item.ManaAmount)
+			)
+			notify(player, string.format("%s (+%d Mana)", item.Name, item.ManaAmount))
+		end
+		ProfileStoreService.Sync(player)
+	end)
+
+	remotes.TradeShop.OnServerEvent:Connect(
+		function(player: Player, action: unknown, itemId: unknown)
+			if typeof(action) ~= "string" or typeof(itemId) ~= "string" then
+				return
+			end
+			local profile = ProfileStoreService.Get(player)
+			local item = ItemDefs[itemId]
+			if not profile or not item or not isNearPart(player, "MerchantLyra_TEMP_GREYBOX") then
+				notify(player, "Stand near Merchant Lyra to trade.")
+				return
+			end
+
+			if action == "Buy" and item.BuyPrice then
+				if profile.Aurels < item.BuyPrice then
+					notify(player, "Not enough Aurels.")
+					return
+				end
+				profile.Aurels -= item.BuyPrice
+				profile.Inventory[itemId] = (profile.Inventory[itemId] or 0) + 1
+				notify(player, string.format("Bought %s (-%d Aurels)", item.Name, item.BuyPrice))
+				ProfileStoreService.Sync(player)
+			elseif action == "Sell" and item.SellPrice > 0 then
+				if itemId == profile.EquippedWeapon and (profile.Inventory[itemId] or 0) <= 1 then
+					notify(player, "Unequip weapon before selling your last copy.")
+					return
+				end
+				if (profile.Inventory[itemId] or 0) < 1 then
+					return
+				end
+				profile.Inventory[itemId] -= 1
+				profile.Aurels += item.SellPrice
+				notify(player, string.format("Sold %s (+%d Aurels)", item.Name, item.SellPrice))
+				ProfileStoreService.Sync(player)
+			end
+		end
+	)
 end
 
 return ProgressionService

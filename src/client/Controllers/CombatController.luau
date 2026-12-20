@@ -13,6 +13,7 @@ local Remotes = require(Shared.Net.Remotes)
 local CameraController = require(script.Parent.CameraController)
 local GraphicsController = require(script.Parent.GraphicsController)
 local MovementController = require(script.Parent.MovementController)
+local ProceduralAnimController = require(script.Parent.ProceduralAnimController)
 
 type RemotesTable = Remotes.RemotesTable
 
@@ -82,7 +83,7 @@ local function spawnCallout(pos: Vector3, text: string, color: Color3, punch: nu
 	burst:Emit(math.max(4, math.floor(14 * particleScale)))
 
 	local billboard = Instance.new("BillboardGui")
-	billboard.Size = UDim2.fromOffset(150, 42)
+	billboard.Size = UDim2.fromOffset(160, 44)
 	billboard.StudsOffset = Vector3.new(0, 3.4, 0)
 	billboard.AlwaysOnTop = true
 	billboard.Parent = anchor
@@ -108,7 +109,39 @@ local function spawnCallout(pos: Vector3, text: string, color: Color3, punch: nu
 	end)
 end
 
+local function spawnCrossBeam(
+	origin: Vector3,
+	length: number,
+	color: Color3,
+	transp: number,
+	duration: number
+)
+	for _, rotY in { 0, 90 } do
+		local beam = Instance.new("Part")
+		beam.Name = "BossCrossTelegraph"
+		beam.Size = Vector3.new(9, 0.28, length)
+		beam.CFrame = CFrame.new(origin) * CFrame.Angles(0, math.rad(rotY), 0)
+		beam.Anchored = true
+		beam.CanCollide = false
+		beam.Material = Enum.Material.Neon
+		beam.Color = color
+		beam.Transparency = transp
+		beam.Parent = Workspace
+		task.delay(duration, function()
+			beam:Destroy()
+		end)
+	end
+end
+
 local function spawnTelegraphVisual(kind: string, origin: Vector3, radius: number, duration: number)
+	if kind == "BossCross" then
+		spawnCrossBeam(origin, radius * 2.9, Color3.fromRGB(255, 68, 48), 0.52, duration)
+		return
+	elseif kind == "BossCrossStrike" then
+		spawnCrossBeam(origin, radius * 2.9, Color3.fromRGB(255, 220, 120), 0.18, duration)
+		return
+	end
+
 	local color = if kind == "Exposed"
 		then Color3.fromRGB(64, 232, 255)
 		elseif kind == "Strike" then Color3.fromRGB(255, 220, 120)
@@ -127,7 +160,6 @@ local function spawnTelegraphVisual(kind: string, origin: Vector3, radius: numbe
 	zone.Parent = Workspace
 
 	if kind == "Windup" then
-		-- Inner filling ring shows exact slam timing even on Potato settings
 		local fill = zone:Clone()
 		fill.Size = Vector3.new(0.24, 1, 1)
 		fill.Transparency = 0.42
@@ -186,25 +218,28 @@ end
 function CombatController.Init(remotes: RemotesTable)
 	remotesRef = remotes
 
-	-- Dash cancels attack recovery immediately for responsive repositioning
 	MovementController.OnDash(function()
 		nextAttackAt = 0
 		comboStep = 0
 	end)
 
 	remotes.AttackEffect.OnClientEvent:Connect(
-		function(_caster: Player, stepIndex: number, origin: Vector3, dir: Vector3)
+		function(caster: Player, stepIndex: number, origin: Vector3, dir: Vector3)
+			if caster.Character then
+				ProceduralAnimController.PlaySlash(caster.Character, stepIndex)
+			end
 			spawnSlashArc(origin, dir, stepIndex)
 		end
 	)
 
 	remotes.HitFeedback.OnClientEvent:Connect(function(pos: Vector3, damage: number, tag: string)
 		if tag == "Counter" then
+			CameraController.AddFovPulse(4)
 			spawnCallout(
 				pos,
 				string.format("COUNTER! -%d", damage),
 				Color3.fromRGB(90, 240, 255),
-				0.7
+				0.75
 			)
 		elseif tag == "Dodged" then
 			spawnCallout(pos, "DODGED!", Color3.fromRGB(160, 255, 195), 0.25)

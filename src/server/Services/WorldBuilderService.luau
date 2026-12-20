@@ -8,65 +8,11 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CombatTuning = require(Shared.Config.CombatTuning)
 local GameTypes = require(Shared.Types.GameTypes)
 
+local WorldZones = require(script.Parent.WorldZones)
+
 type EnemyArchetypeSpec = GameTypes.EnemyArchetypeSpec
 
 local WorldBuilderService = {}
-
-local function makePart(props: {
-	Name: string,
-	Size: Vector3,
-	CFrame: CFrame,
-	Color: Color3,
-	Material: Enum.Material?,
-	Anchored: boolean?,
-	CanCollide: boolean?,
-	Shape: Enum.PartType?,
-	DetailTier: number?,
-	Parent: Instance,
-}): Part
-	local part = Instance.new("Part")
-	part.Name = props.Name
-	part.Size = props.Size
-	part.CFrame = props.CFrame
-	part.Color = props.Color
-	part.Material = props.Material or Enum.Material.SmoothPlastic
-	part.Anchored = if props.Anchored == nil then true else props.Anchored
-	part.CanCollide = if props.CanCollide == nil then true else props.CanCollide
-	if props.Shape then
-		part.Shape = props.Shape
-	end
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
-	if props.DetailTier then
-		part:SetAttribute("DetailTier", props.DetailTier)
-	end
-	part.Parent = props.Parent
-	return part
-end
-
-local function weldParts(root: BasePart, child: BasePart)
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = root
-	weld.Part1 = child
-	weld.Parent = root
-end
-
-local function attachPrompt(
-	parent: Instance,
-	actionText: string,
-	objectText: string,
-	attrs: { [string]: any }
-)
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = actionText
-	prompt.ObjectText = objectText
-	prompt.HoldDuration = 0.25
-	prompt.MaxActivationDistance = 11
-	for k, v in attrs do
-		prompt:SetAttribute(k, v)
-	end
-	prompt.Parent = parent
-end
 
 local function setupAtmosphere()
 	if not Lighting:FindFirstChildOfClass("Atmosphere") then
@@ -85,129 +31,40 @@ local function setupAtmosphere()
 		local bloom = Instance.new("BloomEffect")
 		bloom.Name = "OutpostBloom"
 		bloom.Enabled = false
-		bloom.Intensity = 0.35
+		bloom.Intensity = 0.32
 		bloom.Size = 18
 		bloom.Threshold = 1.05
 		bloom.Parent = Lighting
 	end
-end
 
-local function buildShrine(root: Folder)
-	makePart({
-		Name = "ShrinePlaza",
-		Size = Vector3.new(44, 1.2, 44),
-		CFrame = CFrame.new(0, 0.4, -24),
-		Color = Color3.fromRGB(122, 130, 142),
-		Material = Enum.Material.Slate,
-		DetailTier = 1,
-		Parent = root,
-	})
-
-	makePart({
-		Name = "ShrineRuneRing",
-		Size = Vector3.new(0.25, 12, 12),
-		CFrame = CFrame.new(0, 1.05, -24) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = Color3.fromRGB(56, 212, 255),
-		Material = Enum.Material.Neon,
-		CanCollide = false,
-		Shape = Enum.PartType.Cylinder,
-		DetailTier = 1,
-		Parent = root,
-	})
-
-	for _, xOffset in { -10, 10 } do
-		makePart({
-			Name = "ShrinePillar",
-			Size = Vector3.new(3.5, 16, 3.5),
-			CFrame = CFrame.new(xOffset, 8.8, -38),
-			Color = Color3.fromRGB(115, 122, 134),
-			Material = Enum.Material.Slate,
-			DetailTier = 1,
-			Parent = root,
-		})
+	if not Lighting:FindFirstChildOfClass("SunRaysEffect") then
+		local rays = Instance.new("SunRaysEffect")
+		rays.Name = "OutpostSunRays"
+		rays.Enabled = false
+		rays.Intensity = 0.08
+		rays.Spread = 0.6
+		rays.Parent = Lighting
 	end
 
-	makePart({
-		Name = "ShrineLintel",
-		Size = Vector3.new(26, 3.2, 4.2),
-		CFrame = CFrame.new(0, 18.2, -38),
-		Color = Color3.fromRGB(108, 116, 128),
-		Material = Enum.Material.Slate,
-		DetailTier = 1,
-		Parent = root,
-	})
-
-	-- Exploration landmark behind shrine archway
-	local obelisk = makePart({
-		Name = "ShrineObelisk",
-		Size = Vector3.new(2.8, 9.5, 2.8),
-		CFrame = CFrame.new(0, 5.2, -52),
-		Color = Color3.fromRGB(72, 190, 225),
-		Material = Enum.Material.Neon,
-		DetailTier = 1,
-		Parent = root,
-	})
-	attachPrompt(obelisk, "Inspect", "Ancient Shrine Obelisk", {
-		InteractKind = "Landmark",
-		LandmarkId = "ShrineObelisk",
-	})
-end
-
-local function buildForgeAndNpc(root: Folder)
-	-- Safe Forge station near spawn
-	local forgePad = makePart({
-		Name = "ForgePad",
-		Size = Vector3.new(18, 0.8, 14),
-		CFrame = CFrame.new(-18, 0.4, 22),
-		Color = Color3.fromRGB(118, 104, 92),
-		Material = Enum.Material.Slate,
-		DetailTier = 1,
-		Parent = root,
-	})
-	forgePad.Name = "ForgePad"
-
-	local anvil = makePart({
-		Name = "ForgeAnvil",
-		Size = Vector3.new(3.2, 2.4, 2.0),
-		CFrame = CFrame.new(-18, 2.0, 22),
-		Color = Color3.fromRGB(64, 70, 80),
-		Material = Enum.Material.Metal,
-		DetailTier = 1,
-		Parent = root,
-	})
-	attachPrompt(anvil, "Open Forge", "Blacksmith Anvil [C]", {
-		InteractKind = "ForgeAnvil",
-	})
-
-	makePart({
-		Name = "ForgeEmbers",
-		Size = Vector3.new(2.6, 1.4, 2.6),
-		CFrame = CFrame.new(-22.5, 1.5, 22),
-		Color = Color3.fromRGB(255, 128, 48),
-		Material = Enum.Material.Neon,
-		DetailTier = 1,
-		Parent = root,
-	})
-
-	-- NPC Mentor / Smith Master Kaelen [TEMP_GREYBOX]
-	local npcTorso = makePart({
-		Name = "MasterKaelen_TEMP_GREYBOX",
-		Size = Vector3.new(2.2, 4.4, 1.3),
-		CFrame = CFrame.new(-14, 3.0, 24) * CFrame.Angles(0, math.rad(-35), 0),
-		Color = Color3.fromRGB(172, 112, 62),
-		DetailTier = 1,
-		Parent = root,
-	})
-	attachPrompt(npcTorso, "Talk", "Master Kaelen (Smith)", {
-		InteractKind = "NpcSmith",
-	})
+	if not Lighting:FindFirstChildOfClass("ColorCorrectionEffect") then
+		local cc = Instance.new("ColorCorrectionEffect")
+		cc.Name = "OutpostColorCorrection"
+		cc.Enabled = true
+		cc.Saturation = 0.12
+		cc.Contrast = 0.06
+		cc.TintColor = Color3.fromRGB(255, 250, 242)
+		cc.Parent = Lighting
+	end
 end
 
 local function buildResourceNodes(root: Folder)
+	local makePart = WorldZones.MakePart
+	local attachPrompt = WorldZones.AttachPrompt
+
 	local oreSpots = {
-		Vector3.new(-32, 1.2, 6),
-		Vector3.new(-28, 1.2, -16),
-		Vector3.new(32, 1.2, 10),
+		Vector3.new(-34, 1.2, -4),
+		Vector3.new(-30, 1.2, -22),
+		Vector3.new(34, 1.2, 12),
 	}
 	for i, pos in oreSpots do
 		local vein = makePart({
@@ -225,9 +82,30 @@ local function buildResourceNodes(root: Folder)
 		})
 	end
 
+	local herbSpots = {
+		Vector3.new(-12, 0.8, 36),
+		Vector3.new(10, 0.8, 42),
+		Vector3.new(38, 0.8, -10),
+	}
+	for i, pos in herbSpots do
+		local herb = makePart({
+			Name = "SunleafBush_" .. tostring(i),
+			Size = Vector3.new(2.2, 1.6, 2.2),
+			CFrame = CFrame.new(pos),
+			Color = Color3.fromRGB(235, 205, 76),
+			Shape = Enum.PartType.Ball,
+			DetailTier = 1,
+			Parent = root,
+		})
+		attachPrompt(herb, "Pick", "Sunleaf Herb", {
+			InteractKind = "ResourceNode",
+			DropItemId = "Sunleaf",
+		})
+	end
+
 	local shardSpots = {
-		Vector3.new(28, 1.6, -24),
-		Vector3.new(-26, 1.6, -34),
+		Vector3.new(30, 1.6, -24),
+		Vector3.new(-28, 1.6, -34),
 	}
 	for i, pos in shardSpots do
 		local crystal = makePart({
@@ -247,6 +125,7 @@ local function buildResourceNodes(root: Folder)
 end
 
 local function buildStylizedTree(root: Folder, position: Vector3, scale: number, detailTier: number)
+	local makePart = WorldZones.MakePart
 	makePart({
 		Name = "TreeTrunk",
 		Size = Vector3.new(2.2 * scale, 10 * scale, 2.2 * scale),
@@ -255,7 +134,6 @@ local function buildStylizedTree(root: Folder, position: Vector3, scale: number,
 		DetailTier = detailTier,
 		Parent = root,
 	})
-
 	makePart({
 		Name = "TreeCanopy",
 		Size = Vector3.new(11 * scale, 9 * scale, 11 * scale),
@@ -267,6 +145,13 @@ local function buildStylizedTree(root: Folder, position: Vector3, scale: number,
 	})
 end
 
+local function weldParts(root: BasePart, child: BasePart)
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = root
+	weld.Part1 = child
+	weld.Parent = root
+end
+
 local function buildEnemyModel(
 	root: Folder,
 	spec: EnemyArchetypeSpec,
@@ -274,10 +159,12 @@ local function buildEnemyModel(
 	bodyColor: Color3,
 	scale: number
 ): Model
+	local makePart = WorldZones.MakePart
 	local model = Instance.new("Model")
 	model.Name = spec.Id .. "_TEMP_GREYBOX"
 	model:SetAttribute("CombatTarget", true)
 	model:SetAttribute("ArchetypeId", spec.Id)
+	model:SetAttribute("IsBoss", spec.IsBoss)
 	model:SetAttribute("EnemyState", "Idle")
 	model:SetAttribute("Exposed", false)
 	model:SetAttribute("DetailTier", 1)
@@ -310,7 +197,7 @@ local function buildEnemyModel(
 		Name = "Head",
 		Size = Vector3.new(2.0 * scale, 2.0 * scale, 2.0 * scale),
 		CFrame = CFrame.new(position + Vector3.new(0, 7.2 * scale, 0)),
-		Color = Color3.fromRGB(154, 158, 168),
+		Color = if spec.IsBoss then Color3.fromRGB(220, 175, 92) else Color3.fromRGB(154, 158, 168),
 		Anchored = false,
 		DetailTier = 1,
 		Parent = model,
@@ -332,6 +219,7 @@ end
 
 function WorldBuilderService.Build(): (Folder, { { Model: Model, Spec: EnemyArchetypeSpec } })
 	setupAtmosphere()
+	local makePart = WorldZones.MakePart
 
 	local root = Instance.new("Folder")
 	root.Name = "VerdantOutpost"
@@ -349,38 +237,52 @@ function WorldBuilderService.Build(): (Folder, { { Model: Model, Spec: EnemyArch
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "OutpostSpawn"
-	spawn.Size = Vector3.new(8, 1, 8)
-	spawn.CFrame = CFrame.new(0, 0.5, 24)
+	spawn.Size = Vector3.new(10, 1, 10)
+	spawn.CFrame = CFrame.new(0, 0.5, 34)
 	spawn.Anchored = true
 	spawn.Color = Color3.fromRGB(140, 148, 158)
 	spawn.Material = Enum.Material.Slate
 	spawn.TopSurface = Enum.SurfaceType.Smooth
 	spawn.Parent = root
 
-	buildShrine(root)
-	buildForgeAndNpc(root)
+	WorldZones.BuildTownAndBridge(root)
+	WorldZones.BuildShrineAndSanctum(root)
 	buildResourceNodes(root)
 
 	local warden = buildEnemyModel(
 		root,
 		CombatTuning.Enemies.Warden,
-		Vector3.new(0, 1.0, -14),
+		Vector3.new(0, 1.0, -22),
 		Color3.fromRGB(112, 54, 62),
-		1.05
+		1.08
 	)
-	local stalker = buildEnemyModel(
+	local stalkerEast = buildEnemyModel(
 		root,
 		CombatTuning.Enemies.Stalker,
-		Vector3.new(24, 1.0, -6),
+		Vector3.new(24, 1.0, -12),
 		Color3.fromRGB(72, 62, 108),
 		0.78
 	)
+	local stalkerWest = buildEnemyModel(
+		root,
+		CombatTuning.Enemies.Stalker,
+		Vector3.new(-26, 1.0, -14),
+		Color3.fromRGB(72, 62, 108),
+		0.78
+	)
+	local archon = buildEnemyModel(
+		root,
+		CombatTuning.Enemies.Archon,
+		Vector3.new(0, 82.0, -225),
+		Color3.fromRGB(58, 36, 68),
+		1.45
+	)
 
 	local treePlacements: { { pos: Vector3, scale: number, tier: number } } = {
-		{ pos = Vector3.new(-42, 0, -10), scale = 1.1, tier = 1 },
-		{ pos = Vector3.new(44, 0, -14), scale = 1.2, tier = 1 },
-		{ pos = Vector3.new(-36, 0, 32), scale = 1.0, tier = 2 },
-		{ pos = Vector3.new(38, 0, 28), scale = 1.05, tier = 2 },
+		{ pos = Vector3.new(-44, 0, -10), scale = 1.1, tier = 1 },
+		{ pos = Vector3.new(46, 0, -14), scale = 1.2, tier = 1 },
+		{ pos = Vector3.new(-38, 0, 38), scale = 1.0, tier = 2 },
+		{ pos = Vector3.new(44, 0, 44), scale = 1.05, tier = 2 },
 		{ pos = Vector3.new(-68, 0, -56), scale = 1.35, tier = 3 },
 		{ pos = Vector3.new(64, 0, -52), scale = 1.25, tier = 3 },
 		{ pos = Vector3.new(-82, 0, 12), scale = 1.4, tier = 4 },
@@ -391,8 +293,8 @@ function WorldBuilderService.Build(): (Folder, { { Model: Model, Spec: EnemyArch
 	end
 
 	local rockPlacements: { { pos: Vector3, size: Vector3, tier: number } } = {
-		{ pos = Vector3.new(-22, 1.5, -6), size = Vector3.new(5, 3, 4), tier = 2 },
-		{ pos = Vector3.new(24, 2, -2), size = Vector3.new(6, 4, 5), tier = 2 },
+		{ pos = Vector3.new(-24, 1.5, -4), size = Vector3.new(5, 3, 4), tier = 2 },
+		{ pos = Vector3.new(26, 2, -2), size = Vector3.new(6, 4, 5), tier = 2 },
 		{ pos = Vector3.new(-52, 2.5, -36), size = Vector3.new(8, 5, 7), tier = 3 },
 		{ pos = Vector3.new(54, 3, -34), size = Vector3.new(9, 6, 7), tier = 4 },
 	}
@@ -411,7 +313,9 @@ function WorldBuilderService.Build(): (Folder, { { Model: Model, Spec: EnemyArch
 	return root,
 		{
 			{ Model = warden, Spec = CombatTuning.Enemies.Warden },
-			{ Model = stalker, Spec = CombatTuning.Enemies.Stalker },
+			{ Model = stalkerEast, Spec = CombatTuning.Enemies.Stalker },
+			{ Model = stalkerWest, Spec = CombatTuning.Enemies.Stalker },
+			{ Model = archon, Spec = CombatTuning.Enemies.Archon },
 		}
 end
 

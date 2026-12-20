@@ -20,6 +20,7 @@ local hasAnchor = false
 local dragging = false
 local lockedTarget: Model? = nil
 local punchOffset = Vector3.zero
+local fovBoost = 0
 local lockBillboard: BillboardGui? = nil
 
 local function updateLockReticle()
@@ -78,7 +79,12 @@ local function findNearestTarget(fromPos: Vector3): Model?
 		if child:IsA("Model") and child:GetAttribute("CombatTarget") == true then
 			local hum = child:FindFirstChildOfClass("Humanoid")
 			local primary = child.PrimaryPart
-			if hum and hum.Health > 0 and primary then
+			if
+				hum
+				and hum.Health > 0
+				and primary
+				and math.abs(primary.Position.Y - fromPos.Y) < 25
+			then
 				local d = (primary.Position - fromPos).Magnitude
 				if d <= bestDist then
 					bestDist = d
@@ -120,6 +126,10 @@ end
 function CameraController.AddMicroPunch(intensity: number)
 	punchOffset =
 		Vector3.new((math.random() - 0.5) * intensity, (math.random() - 0.5) * intensity * 0.6, 0)
+end
+
+function CameraController.AddFovPulse(delta: number)
+	fovBoost = math.clamp(fovBoost + delta, -6, 12)
 end
 
 function CameraController.GetFlatAimDirection(fromPos: Vector3?): Vector3
@@ -217,7 +227,7 @@ function CameraController.Init()
 			local target = CameraController.GetLockedTarget()
 			if target and target.PrimaryPart and not dragging then
 				local toTarget = target.PrimaryPart.Position - root.Position
-				if toTarget.Magnitude > cfg.LockDistance * 1.25 then
+				if toTarget.Magnitude > cfg.LockDistance * 1.25 or math.abs(toTarget.Y) > 30 then
 					lockedTarget = nil
 					updateLockReticle()
 				else
@@ -237,6 +247,8 @@ function CameraController.Init()
 			end
 
 			punchOffset = punchOffset:Lerp(Vector3.zero, math.min(1, dt * 20))
+			fovBoost = fovBoost * math.max(0, 1 - dt * 6)
+			camera.FieldOfView = 70 + fovBoost
 
 			local rot = CFrame.Angles(0, math.rad(yawDeg), 0)
 				* CFrame.Angles(math.rad(pitchDeg), 0, 0)

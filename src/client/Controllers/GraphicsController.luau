@@ -15,7 +15,7 @@ local GraphicsController = {}
 local currentProfile: GraphicsProfileName = GraphicsProfiles.Default
 local listeners: { (GraphicsProfileName) -> () } = {}
 
-local function applyDetailTier(maxTier: number)
+local function applyDetailTier(maxTier: number, lightsEnabled: boolean)
 	local outpost = Workspace:FindFirstChild("VerdantOutpost")
 	if not outpost then
 		return
@@ -36,6 +36,8 @@ local function applyDetailTier(maxTier: number)
 				desc.Transparency = if visible then origTrans else 1
 				desc.CanCollide = if visible then origCollide else false
 			end
+		elseif desc:IsA("PointLight") and desc:GetAttribute("GraphicsLight") == true then
+			desc.Enabled = lightsEnabled
 		end
 	end
 end
@@ -64,7 +66,17 @@ function GraphicsController.Apply(profileName: GraphicsProfileName)
 		bloom.Intensity = spec.BloomIntensity
 	end
 
-	applyDetailTier(spec.MaxDetailTier)
+	local rays = Lighting:FindFirstChildOfClass("SunRaysEffect")
+	if rays then
+		rays.Enabled = spec.SunRaysEnabled
+	end
+
+	local cc = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
+	if cc then
+		cc.Enabled = spec.ColorCorrectionEnabled
+	end
+
+	applyDetailTier(spec.MaxDetailTier, spec.LightsEnabled)
 
 	for _, callback in listeners do
 		callback(profileName)

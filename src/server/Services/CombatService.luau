@@ -6,9 +6,11 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AbilityDefs = require(Shared.Definitions.AbilityDefs)
+local ClassDefs = require(Shared.Definitions.ClassDefs)
 local CombatTuning = require(Shared.Config.CombatTuning)
 local Remotes = require(Shared.Net.Remotes)
 
+local ProfileStoreService = require(script.Parent.Parent.Persistence.ProfileStoreService)
 local ProgressionService = require(script.Parent.ProgressionService)
 
 type RemotesTable = Remotes.RemotesTable
@@ -64,29 +66,24 @@ local function passRateLimit(player: Player): boolean
 	return true
 end
 
-local function applyCorridorHits(
+local function applyAreaHits(
 	remotes: RemotesTable,
 	attacker: Player,
 	casterModel: Model,
-	origin: Vector3,
-	dir: Vector3,
-	rangeStuds: number,
-	widthStuds: number,
+	centerCFrame: CFrame,
+	boxSize: Vector3,
 	baseDamage: number,
 	counterMultiplier: number,
-	isAstral: boolean
+	grantMastery: boolean
 )
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { casterModel }
 
-	local corridorCenter = origin + dir * (rangeStuds * 0.5)
-	local corridorCFrame = CFrame.lookAt(corridorCenter, corridorCenter + dir)
-	local parts =
-		Workspace:GetPartBoundsInBox(corridorCFrame, Vector3.new(widthStuds, 8, rangeStuds), params)
-
+	local parts = Workspace:GetPartBoundsInBox(centerCFrame, boxSize, params)
 	local seenModels: { [Model]: boolean } = {}
 	local hitAny = false
+
 	for _, part in parts do
 		local model = part:FindFirstAncestorOfClass("Model")
 		if model and not seenModels[model] then
@@ -110,9 +107,23 @@ local function applyCorridorHits(
 		end
 	end
 
-	if hitAny and isAstral then
-		ProgressionService.GrantAstralMasteryXP(attacker, 15)
+	if hitAny and grantMastery then
+		ProgressionService.GrantSkillMasteryXP(attacker, 15)
 	end
+end
+
+local function canCastAbilityForClass(player: Player, abilityId: string): boolean
+	local profile = ProfileStoreService.Get(player)
+	if not profile then
+		return false
+	end
+	local classSpec = ClassDefs.ById[profile.ActiveClassId]
+	if not classSpec then
+		return false
+	end
+	return classSpec.PrimarySkillId == abilityId
+		or classSpec.SecondarySkillId == abilityId
+		or classSpec.UltimateSkillId == abilityId
 end
 
 function CombatService.IsPlayerInvulnerable(player: Player): boolean
@@ -133,6 +144,28 @@ function CombatService.Init(remotes: RemotesTable)
 		lightReadyAt[player] = nil
 		dodgeReadyAt[player] = nil
 		invulnerableUntil[player] = nil
+	end)
+
+	-- Server-authoritative Mana regeneration loop
+	task.spawn(function()
+		while true do
+			task.wait(0.25)
+			for _, player in Players:GetPlayers() do
+				local char = player.Character
+				if char then
+					local cur = (char:GetAttribute("Mana") :: number?) or CombatTuning.Mana.MaxMana
+					if cur < CombatTuning.Mana.MaxMana then
+						char:SetAttribute(
+							"Mana",
+							math.min(
+								CombatTuning.Mana.MaxMana,
+								cur + CombatTuning.Mana.RegenPerSecond * 0.25
+							)
+						)
+					end
+				end
+			end
+		end
 	end)
 
 	remotes.DodgeIntent.OnServerEvent:Connect(function(player: Player)
@@ -177,15 +210,15 @@ function CombatService.Init(remotes: RemotesTable)
 
 			local totalDamage = stepSpec.Damage + ProgressionService.GetWeaponDamageBonus(player)
 			local origin = rootPart.Position + aimDir * 1.5
+			local boxCFrame =
+				CFrame.lookAt(origin + aimDir * (stepSpec.RangeStuds * 0.5), origin + aimDir * 20)
 			remotes.AttackEffect:FireAllClients(player, stepIndex, origin, aimDir)
-			applyCorridorHits(
+			applyAreaHits(
 				remotes,
 				player,
 				character,
-				origin,
-				aimDir,
-				stepSpec.RangeStuds,
-				stepSpec.WidthStuds,
+				boxCFrame,
+				Vector3.new(stepSpec.WidthStuds, 8, stepSpec.RangeStuds),
 				totalDamage,
 				stepSpec.CounterMultiplier,
 				false
@@ -198,9 +231,17 @@ function CombatService.Init(remotes: RemotesTable)
 			if typeof(abilityId) ~= "string" or not passRateLimit(player) then
 				return
 			end
+			if not canCastAbilityForClass(player, abilityId) then
+				return
+			end
 
 			local spec = AbilityDefs[abilityId]
 			if not spec then
+				return
+			end
+
+			local character, humanoid, rootPart = getAliveCharacter(player)
+			if not character or not humanoid or not rootPart then
 				return
 			end
 
@@ -216,18 +257,25 @@ function CombatService.Init(remotes: RemotesTable)
 				return
 			end
 
-			local character, humanoid, rootPart = getAliveCharacter(player)
-			if not character or not humanoid or not rootPart then
+			local curMana = (character:GetAttribute("Mana") :: number?) or CombatTuning.Mana.MaxMana
+			if curMana < spec.ManaCost then
+				remotes.NotifyToast:FireClient(
+					player,
+					"Not enough Mana (" .. tostring(spec.ManaCost) .. " required)"
+				)
 				return
 			end
 
+			character:SetAttribute("Mana", curMana - spec.ManaCost)
+			local cdScale = (player:GetAttribute("CooldownScale") :: number?) or 1.0
+			playerCooldowns[abilityId] = now + (spec.CooldownSeconds * cdScale)
+
 			local aimDir = sanitizeAimDirection(rawDir)
 				or Vector3.new(rootPart.CFrame.LookVector.X, 0, rootPart.CFrame.LookVector.Z).Unit
-			playerCooldowns[abilityId] = now + spec.CooldownSeconds
 
 			local totalDamage = spec.BaseDamage
 				+ ProgressionService.GetWeaponDamageBonus(player)
-				+ ProgressionService.GetAstralBonus(player)
+				+ ProgressionService.GetSkillMasteryBonus(player)
 
 			local origin = rootPart.Position + aimDir * 2.5
 			remotes.AbilityEffect:FireAllClients(player, abilityId, origin, aimDir)
@@ -236,15 +284,26 @@ function CombatService.Init(remotes: RemotesTable)
 				if not character.Parent or humanoid.Health <= 0 then
 					return
 				end
-				local castOrigin = rootPart.Position + aimDir * 2.5
-				applyCorridorHits(
+				local castPos = rootPart.Position
+				local boxCFrame: CFrame
+				local boxSize: Vector3
+				if spec.Kind == "Nova" then
+					boxCFrame = CFrame.new(castPos)
+					boxSize = Vector3.new(spec.WidthStuds, 10, spec.WidthStuds)
+				else
+					local startPos = castPos + aimDir * 2.0
+					boxCFrame = CFrame.lookAt(
+						startPos + aimDir * (spec.RangeStuds * 0.5),
+						startPos + aimDir * 40
+					)
+					boxSize = Vector3.new(spec.WidthStuds, 10, spec.RangeStuds)
+				end
+				applyAreaHits(
 					remotes,
 					player,
 					character,
-					castOrigin,
-					aimDir,
-					spec.RangeStuds,
-					spec.WidthStuds,
+					boxCFrame,
+					boxSize,
 					totalDamage,
 					spec.CounterMultiplier,
 					true

@@ -44,11 +44,13 @@ local function findNearestPlayer(pos: Vector3, maxRange: number): (Player?, Base
 		local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
 		local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
 		if hum and hum.Health > 0 and root and root:IsA("BasePart") then
-			local d = (root.Position - pos).Magnitude
-			if d <= bestDist then
-				bestDist = d
-				bestPlayer = player
-				bestRoot = root
+			if math.abs(root.Position.Y - pos.Y) < 22 then
+				local d = (root.Position - pos).Magnitude
+				if d <= bestDist then
+					bestDist = d
+					bestPlayer = player
+					bestRoot = root
+				end
 			end
 		end
 	end
@@ -56,25 +58,37 @@ local function findNearestPlayer(pos: Vector3, maxRange: number): (Player?, Base
 	return bestPlayer, bestRoot
 end
 
-local function resolveStrikeDamage(remotes: RemotesTable, origin: Vector3, spec: EnemyArchetypeSpec)
+local function resolveStrikeDamage(
+	remotes: RemotesTable,
+	origin: Vector3,
+	radius: number,
+	damage: number,
+	crossMode: boolean
+)
 	for _, player in Players:GetPlayers() do
 		local char = player.Character
 		local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
 		local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
-		if hum and hum.Health > 0 and root and root:IsA("BasePart") then
-			local flatDist =
-				Vector3.new(root.Position.X - origin.X, 0, root.Position.Z - origin.Z).Magnitude
-			if flatDist <= spec.SlamRadius then
+		if
+			hum
+			and hum.Health > 0
+			and root
+			and root:IsA("BasePart")
+			and math.abs(root.Position.Y - origin.Y) < 16
+		then
+			local dx = math.abs(root.Position.X - origin.X)
+			local dz = math.abs(root.Position.Z - origin.Z)
+			local flatDist = Vector3.new(dx, 0, dz).Magnitude
+			local hit = if crossMode
+				then ((dx <= 4.5 and dz <= radius * 1.45) or (dz <= 4.5 and dx <= radius * 1.45))
+				else (flatDist <= radius)
+
+			if hit then
 				if CombatService.IsPlayerInvulnerable(player) then
 					remotes.HitFeedback:FireClient(player, root.Position, 0, "Dodged")
 				else
-					hum:TakeDamage(spec.SlamDamage)
-					remotes.HitFeedback:FireClient(
-						player,
-						root.Position,
-						spec.SlamDamage,
-						"PlayerHit"
-					)
+					hum:TakeDamage(damage)
+					remotes.HitFeedback:FireClient(player, root.Position, damage, "PlayerHit")
 				end
 			end
 		end
@@ -89,6 +103,8 @@ function EnemyService.StartEnemy(model: Model, spec: EnemyArchetypeSpec, remotes
 	end
 
 	local homePos = (model:GetAttribute("HomePosition") :: Vector3?) or root.Position
+	local floorY = homePos.Y - (root.Size.Y * 0.5) - 0.1
+	local patternIndex = 0
 
 	task.spawn(function()
 		while model.Parent do
@@ -101,11 +117,12 @@ function EnemyService.StartEnemy(model: Model, spec: EnemyArchetypeSpec, remotes
 						recipients,
 						spec.Id,
 						spec.RewardXP,
+						spec.RewardAurels,
 						spec.DropItemId
 					)
 				end
 
-				task.wait(4.0)
+				task.wait(4.5)
 				if model.Parent then
 					humanoid.Health = humanoid.MaxHealth
 					root.CFrame = CFrame.new(homePos)
@@ -131,16 +148,19 @@ function EnemyService.StartEnemy(model: Model, spec: EnemyArchetypeSpec, remotes
 				continue
 			end
 
-			-- Telegraph windup
+			patternIndex += 1
+			local useCross = spec.AttackMode == "BossDual" and (patternIndex % 2 == 0)
+
 			humanoid:MoveTo(root.Position)
 			setVisualState(model, "Windup")
 			local targetPos = targetRoot.Position
 			local strikeOrigin = if spec.AttackMode == "Lunge"
-				then Vector3.new(targetPos.X, 1.05, targetPos.Z)
-				else Vector3.new(root.Position.X, 1.05, root.Position.Z)
+				then Vector3.new(targetPos.X, floorY, targetPos.Z)
+				else Vector3.new(root.Position.X, floorY, root.Position.Z)
 
+			local kind = if useCross then "BossCross" else "Windup"
 			remotes.EnemyTelegraph:FireAllClients(
-				"Windup",
+				kind,
 				strikeOrigin,
 				spec.SlamRadius,
 				spec.WindupSeconds
@@ -156,8 +176,13 @@ function EnemyService.StartEnemy(model: Model, spec: EnemyArchetypeSpec, remotes
 				local flatTarget = Vector3.new(strikeOrigin.X, root.Position.Y, strikeOrigin.Z)
 				root.CFrame = CFrame.lookAt(flatTarget, flatTarget + root.CFrame.LookVector)
 			end
-			remotes.EnemyTelegraph:FireAllClients("Strike", strikeOrigin, spec.SlamRadius, 0.25)
-			resolveStrikeDamage(remotes, strikeOrigin, spec)
+			remotes.EnemyTelegraph:FireAllClients(
+				if useCross then "BossCrossStrike" else "Strike",
+				strikeOrigin,
+				spec.SlamRadius,
+				0.26
+			)
+			resolveStrikeDamage(remotes, strikeOrigin, spec.SlamRadius, spec.SlamDamage, useCross)
 			task.wait(0.18)
 
 			if humanoid.Health <= 0 or not model.Parent then
@@ -167,7 +192,7 @@ function EnemyService.StartEnemy(model: Model, spec: EnemyArchetypeSpec, remotes
 			setVisualState(model, "Exposed")
 			remotes.EnemyTelegraph:FireAllClients(
 				"Exposed",
-				Vector3.new(root.Position.X, 1.05, root.Position.Z),
+				Vector3.new(root.Position.X, floorY, root.Position.Z),
 				spec.SlamRadius,
 				spec.ExposedSeconds
 			)

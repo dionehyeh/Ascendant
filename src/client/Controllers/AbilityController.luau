@@ -8,27 +8,32 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AbilityDefs = require(Shared.Definitions.AbilityDefs)
+local ClassDefs = require(Shared.Definitions.ClassDefs)
+local GameTypes = require(Shared.Types.GameTypes)
 local Remotes = require(Shared.Net.Remotes)
 
 local CameraController = require(script.Parent.CameraController)
 local GraphicsController = require(script.Parent.GraphicsController)
+local MovementController = require(script.Parent.MovementController)
+local ProceduralAnimController = require(script.Parent.ProceduralAnimController)
+local ProfileClientState = require(script.Parent.ProfileClientState)
 
+type AbilitySpec = GameTypes.AbilitySpec
 type RemotesTable = Remotes.RemotesTable
 
 local AbilityController = {}
 
 local remotesRef: RemotesTable
-local cooldownEndsAt = 0
+local cooldownEndsAt: { [string]: number } = {}
 
-local function spawnWindupGlow(character: Model, duration: number)
+local function spawnWindupRing(character: Model, spec: AbilitySpec)
 	local root = character:FindFirstChild("HumanoidRootPart")
 	if not root or not root:IsA("BasePart") then
 		return
 	end
 
-	-- Readable even on Potato settings (uses simple neon ring, not heavy post-processing)
 	local ring = Instance.new("Part")
-	ring.Name = "AstralWindupRing"
+	ring.Name = "SkillWindupRing"
 	ring.Shape = Enum.PartType.Cylinder
 	ring.Size = Vector3.new(0.2, 6, 6)
 	ring.CFrame = CFrame.new(root.Position - Vector3.new(0, 2.5, 0))
@@ -36,69 +41,140 @@ local function spawnWindupGlow(character: Model, duration: number)
 	ring.Anchored = true
 	ring.CanCollide = false
 	ring.Material = Enum.Material.Neon
-	ring.Color = Color3.fromRGB(56, 212, 255)
+	ring.Color = spec.Color
 	ring.Transparency = 0.25
 	ring.Parent = Workspace
 
 	TweenService:Create(
 		ring,
-		TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Size = Vector3.new(0.2, 9, 9), Transparency = 1 }
+		TweenInfo.new(spec.WindupSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Size = Vector3.new(0.2, 10, 10), Transparency = 1 }
 	):Play()
 
-	task.delay(duration + 0.05, function()
+	task.delay(spec.WindupSeconds + 0.05, function()
 		ring:Destroy()
 	end)
 end
 
-local function spawnAstralWaveVisual(origin: Vector3, dir: Vector3)
-	local spec = AbilityDefs.AstralWave
-	local travelTime = spec.RangeStuds / spec.TravelSpeed
-
-	local wave = Instance.new("Part")
-	wave.Name = "AstralWaveProjectile"
-	wave.Size = Vector3.new(spec.WidthStuds, 2.8, 1.8)
-	wave.CFrame = CFrame.lookAt(origin, origin + dir)
-	wave.Anchored = true
-	wave.CanCollide = false
-	wave.Material = Enum.Material.Neon
-	wave.Color = Color3.fromRGB(56, 212, 255)
-	wave.Transparency = 0.15
-	wave.Parent = Workspace
-
+local function spawnSkillVfx(spec: AbilitySpec, origin: Vector3, dir: Vector3)
 	local particleScale = GraphicsController.GetParticleScale()
+
+	if spec.Kind == "Nova" then
+		local sphere = Instance.new("Part")
+		sphere.Name = "NovaBurst"
+		sphere.Shape = Enum.PartType.Ball
+		sphere.Size = Vector3.new(4, 4, 4)
+		sphere.Position = origin
+		sphere.Anchored = true
+		sphere.CanCollide = false
+		sphere.Material = Enum.Material.Neon
+		sphere.Color = spec.Color
+		sphere.Transparency = 0.25
+		sphere.Parent = Workspace
+
+		TweenService
+			:Create(sphere, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Size = Vector3.new(spec.WidthStuds, spec.WidthStuds * 0.45, spec.WidthStuds),
+				Transparency = 1,
+			})
+			:Play()
+		task.delay(0.35, function()
+			sphere:Destroy()
+		end)
+		return
+	end
+
+	if spec.Kind == "Judgement" then
+		CameraController.AddFovPulse(7)
+		local beam = Instance.new("Part")
+		beam.Name = "SovereignBeam"
+		beam.Size = Vector3.new(spec.WidthStuds * 0.65, 22, spec.RangeStuds)
+		beam.CFrame = CFrame.lookAt(
+			origin + dir * (spec.RangeStuds * 0.5) + Vector3.new(0, 7, 0),
+			origin + dir * 80
+		)
+		beam.Anchored = true
+		beam.CanCollide = false
+		beam.Material = Enum.Material.Neon
+		beam.Color = spec.Color
+		beam.Transparency = 0.2
+		beam.Parent = Workspace
+
+		TweenService:Create(
+			beam,
+			TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ Size = Vector3.new(spec.WidthStuds, 2, spec.RangeStuds), Transparency = 1 }
+		):Play()
+		task.delay(0.48, function()
+			beam:Destroy()
+		end)
+		return
+	end
+
+	-- Wave / Bolt / DashSlash projectile ribbon
+	local travelTime = spec.RangeStuds / spec.TravelSpeed
+	local part = Instance.new("Part")
+	part.Name = spec.Id .. "_VFX"
+	part.Size = if spec.Kind == "Bolt"
+		then Vector3.new(2.0, 2.0, 6.0)
+		else Vector3.new(spec.WidthStuds, 2.8, 1.8)
+	part.CFrame = CFrame.lookAt(origin, origin + dir)
+	part.Anchored = true
+	part.CanCollide = false
+	part.Material = Enum.Material.Neon
+	part.Color = spec.Color
+	part.Transparency = 0.12
+	part.Parent = Workspace
+
 	local emitter = Instance.new("ParticleEmitter")
-	emitter.Color = ColorSequence.new(Color3.fromRGB(120, 240, 255), Color3.fromRGB(56, 150, 255))
-	emitter.Size = NumberSequence.new(0.7, 0)
-	emitter.Lifetime = NumberRange.new(0.2, 0.38)
+	emitter.Color = ColorSequence.new(spec.Color, Color3.new(1, 1, 1))
+	emitter.Size = NumberSequence.new(0.65, 0)
+	emitter.Lifetime = NumberRange.new(0.18, 0.34)
 	emitter.Speed = NumberRange.new(3, 8)
 	emitter.Rate = math.max(8, math.floor(42 * particleScale))
-	emitter.Parent = wave
+	emitter.Parent = part
 
 	local endCFrame =
 		CFrame.lookAt(origin + dir * spec.RangeStuds, origin + dir * (spec.RangeStuds + 5))
 	TweenService:Create(
-		wave,
+		part,
 		TweenInfo.new(travelTime, Enum.EasingStyle.Linear),
 		{ CFrame = endCFrame, Transparency = 0.85 }
 	):Play()
 
 	task.delay(travelTime + 0.15, function()
 		emitter.Enabled = false
-		wave.Transparency = 1
+		part.Transparency = 1
 		task.delay(0.4, function()
-			wave:Destroy()
+			part:Destroy()
 		end)
 	end)
 end
 
-function AbilityController.TriggerAstralWave(): boolean
-	local now = os.clock()
-	if now < cooldownEndsAt then
+function AbilityController.GetActiveClassSkills(): (AbilitySpec, AbilitySpec, AbilitySpec?)
+	local profile = ProfileClientState.GetProfile()
+	local classId = if profile then profile.ActiveClassId else "Bladeweaver"
+	local classSpec = ClassDefs.ById[classId] or ClassDefs.List[1]
+	local primary = AbilityDefs[classSpec.PrimarySkillId]
+	local secondary = AbilityDefs[classSpec.SecondarySkillId]
+	local ult = if classSpec.UltimateSkillId then AbilityDefs[classSpec.UltimateSkillId] else nil
+	return primary, secondary, ult
+end
+
+function AbilityController.TriggerSlot(slot: "Q" | "R" | "V"): boolean
+	local qSkill, rSkill, vSkill = AbilityController.GetActiveClassSkills()
+	local spec = if slot == "Q" then qSkill elseif slot == "R" then rSkill else vSkill
+	if not spec then
 		return false
 	end
 
-	local character = Players.LocalPlayer.Character
+	local now = os.clock()
+	if now < (cooldownEndsAt[spec.Id] or 0) then
+		return false
+	end
+
+	local player = Players.LocalPlayer
+	local character = player.Character
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 	if
@@ -111,17 +187,28 @@ function AbilityController.TriggerAstralWave(): boolean
 		return false
 	end
 
-	local spec = AbilityDefs.AstralWave
-	cooldownEndsAt = now + spec.CooldownSeconds
+	local curMana = (character:GetAttribute("Mana") :: number?) or 100
+	if curMana < spec.ManaCost then
+		return false
+	end
+
+	local cdScale = (player:GetAttribute("CooldownScale") :: number?) or 1.0
+	cooldownEndsAt[spec.Id] = now + (spec.CooldownSeconds * cdScale)
 
 	local aimDir = CameraController.GetFlatAimDirection(root.Position)
 	root.CFrame = CFrame.lookAt(root.Position, root.Position + aimDir)
+
+	if spec.Kind == "DashSlash" then
+		CameraController.AddFovPulse(5)
+		MovementController.ApplyPlaneImpulse(aimDir, 82, 0.22)
+	end
+
 	remotesRef.CastAbility:FireServer(spec.Id, aimDir)
 	return true
 end
 
-function AbilityController.GetCooldownRemaining(): number
-	return math.max(0, cooldownEndsAt - os.clock())
+function AbilityController.GetCooldownRemaining(abilityId: string): number
+	return math.max(0, (cooldownEndsAt[abilityId] or 0) - os.clock())
 end
 
 function AbilityController.Init(remotes: RemotesTable)
@@ -129,15 +216,16 @@ function AbilityController.Init(remotes: RemotesTable)
 
 	remotes.AbilityEffect.OnClientEvent:Connect(
 		function(caster: Player, abilityId: string, origin: Vector3, dir: Vector3)
-			if abilityId ~= "AstralWave" then
+			local spec = AbilityDefs[abilityId]
+			if not spec then
 				return
 			end
-			local spec = AbilityDefs.AstralWave
 			if caster.Character then
-				spawnWindupGlow(caster.Character, spec.WindupSeconds)
+				ProceduralAnimController.PlayCast(caster.Character, spec.WindupSeconds)
+				spawnWindupRing(caster.Character, spec)
 			end
 			task.delay(spec.WindupSeconds, function()
-				spawnAstralWaveVisual(origin, dir)
+				spawnSkillVfx(spec, origin, dir)
 			end)
 		end
 	)
@@ -146,12 +234,16 @@ function AbilityController.Init(remotes: RemotesTable)
 		if gameProcessed then
 			return
 		end
-		if
-			input.KeyCode == Enum.KeyCode.Q
-			or input.KeyCode == Enum.KeyCode.One
-			or input.KeyCode == Enum.KeyCode.ButtonR1
-		then
-			AbilityController.TriggerAstralWave()
+		if input.KeyCode == Enum.KeyCode.Q or input.KeyCode == Enum.KeyCode.ButtonR1 then
+			AbilityController.TriggerSlot("Q")
+		elseif input.KeyCode == Enum.KeyCode.R or input.KeyCode == Enum.KeyCode.ButtonL1 then
+			AbilityController.TriggerSlot("R")
+		elseif input.KeyCode == Enum.KeyCode.V or input.KeyCode == Enum.KeyCode.ButtonY then
+			AbilityController.TriggerSlot("V")
+		elseif input.KeyCode == Enum.KeyCode.One then
+			remotesRef.UseItem:FireServer("VitalityElixir")
+		elseif input.KeyCode == Enum.KeyCode.Two then
+			remotesRef.UseItem:FireServer("AetherDraught")
 		end
 	end)
 end
