@@ -8,21 +8,17 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AbilityDefs = require(Shared.Definitions.AbilityDefs)
+local Remotes = require(Shared.Net.Remotes)
 
 local CameraController = require(script.Parent.CameraController)
 local GraphicsController = require(script.Parent.GraphicsController)
 
-local AbilityController = {}
+type RemotesTable = Remotes.RemotesTable
 
-type RemotesTable = {
-	CastAbility: RemoteEvent,
-	AbilityEffect: RemoteEvent,
-	HitFeedback: RemoteEvent,
-}
+local AbilityController = {}
 
 local remotesRef: RemotesTable
 local cooldownEndsAt = 0
-local castListeners: { (number) -> () } = {}
 
 local function spawnWindupGlow(character: Model, duration: number)
 	local root = character:FindFirstChild("HumanoidRootPart")
@@ -35,8 +31,8 @@ local function spawnWindupGlow(character: Model, duration: number)
 	ring.Name = "AstralWindupRing"
 	ring.Shape = Enum.PartType.Cylinder
 	ring.Size = Vector3.new(0.2, 6, 6)
-	ring.Orientation = Vector3.new(0, 0, 90)
-	ring.Position = root.Position - Vector3.new(0, 2.5, 0)
+	ring.CFrame = CFrame.new(root.Position - Vector3.new(0, 2.5, 0))
+		* CFrame.Angles(0, 0, math.rad(90))
 	ring.Anchored = true
 	ring.CanCollide = false
 	ring.Material = Enum.Material.Neon
@@ -44,12 +40,12 @@ local function spawnWindupGlow(character: Model, duration: number)
 	ring.Transparency = 0.25
 	ring.Parent = Workspace
 
-	local tween = TweenService:Create(
+	TweenService:Create(
 		ring,
 		TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 		{ Size = Vector3.new(0.2, 9, 9), Transparency = 1 }
-	)
-	tween:Play()
+	):Play()
+
 	task.delay(duration + 0.05, function()
 		ring:Destroy()
 	end)
@@ -81,12 +77,11 @@ local function spawnAstralWaveVisual(origin: Vector3, dir: Vector3)
 
 	local endCFrame =
 		CFrame.lookAt(origin + dir * spec.RangeStuds, origin + dir * (spec.RangeStuds + 5))
-	local tween = TweenService:Create(
+	TweenService:Create(
 		wave,
 		TweenInfo.new(travelTime, Enum.EasingStyle.Linear),
 		{ CFrame = endCFrame, Transparency = 0.85 }
-	)
-	tween:Play()
+	):Play()
 
 	task.delay(travelTime + 0.15, function()
 		emitter.Enabled = false
@@ -94,47 +89,6 @@ local function spawnAstralWaveVisual(origin: Vector3, dir: Vector3)
 		task.delay(0.4, function()
 			wave:Destroy()
 		end)
-	end)
-end
-
-local function spawnHitImpact(hitPos: Vector3, damage: number)
-	local spark = Instance.new("Part")
-	spark.Name = "AstralHitFlash"
-	spark.Shape = Enum.PartType.Ball
-	spark.Size = Vector3.new(2.5, 2.5, 2.5)
-	spark.Position = hitPos
-	spark.Anchored = true
-	spark.CanCollide = false
-	spark.Material = Enum.Material.Neon
-	spark.Color = Color3.fromRGB(185, 245, 255)
-	spark.Transparency = 0.1
-	spark.Parent = Workspace
-
-	local billboard = Instance.new("BillboardGui")
-	billboard.Size = UDim2.fromOffset(90, 36)
-	billboard.StudsOffset = Vector3.new(0, 3.2, 0)
-	billboard.AlwaysOnTop = true
-	billboard.Parent = spark
-
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Text = string.format("-%d", damage)
-	label.Font = Enum.Font.GothamBold
-	label.TextScaled = true
-	label.TextColor3 = Color3.fromRGB(120, 235, 255)
-	label.TextStrokeTransparency = 0.2
-	label.Parent = billboard
-
-	local tween = TweenService:Create(
-		spark,
-		TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Size = Vector3.new(6.5, 6.5, 6.5), Transparency = 1 }
-	)
-	tween:Play()
-
-	task.delay(0.65, function()
-		spark:Destroy()
 	end)
 end
 
@@ -146,27 +100,28 @@ function AbilityController.TriggerAstralWave(): boolean
 
 	local character = Players.LocalPlayer.Character
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
-	if not character or not humanoid or humanoid.Health <= 0 then
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if
+		not character
+		or not humanoid
+		or humanoid.Health <= 0
+		or not root
+		or not root:IsA("BasePart")
+	then
 		return false
 	end
 
 	local spec = AbilityDefs.AstralWave
 	cooldownEndsAt = now + spec.CooldownSeconds
-	for _, cb in castListeners do
-		cb(spec.CooldownSeconds)
-	end
 
-	local aimDir = CameraController.GetFlatAimDirection()
+	local aimDir = CameraController.GetFlatAimDirection(root.Position)
+	root.CFrame = CFrame.lookAt(root.Position, root.Position + aimDir)
 	remotesRef.CastAbility:FireServer(spec.Id, aimDir)
 	return true
 end
 
 function AbilityController.GetCooldownRemaining(): number
 	return math.max(0, cooldownEndsAt - os.clock())
-end
-
-function AbilityController.OnCast(callback: (number) -> ())
-	table.insert(castListeners, callback)
 end
 
 function AbilityController.Init(remotes: RemotesTable)
@@ -186,10 +141,6 @@ function AbilityController.Init(remotes: RemotesTable)
 			end)
 		end
 	)
-
-	remotes.HitFeedback.OnClientEvent:Connect(function(hitPos: Vector3, damage: number)
-		spawnHitImpact(hitPos, damage)
-	end)
 
 	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
 		if gameProcessed then

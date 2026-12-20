@@ -17,8 +17,72 @@ local distance = CombatTuning.Camera.DefaultDistance
 local smoothedAnchor = Vector3.zero
 local hasAnchor = false
 local dragging = false
+local lockedTarget: Model? = nil
+local punchOffset = Vector3.zero
 
-function CameraController.GetFlatAimDirection(): Vector3
+local function findNearestTarget(fromPos: Vector3): Model?
+	local outpost = Workspace:FindFirstChild("VerdantOutpost")
+	if not outpost then
+		return nil
+	end
+
+	local best: Model? = nil
+	local bestDist = CombatTuning.Camera.LockDistance
+	for _, child in outpost:GetChildren() do
+		if child:IsA("Model") and child:GetAttribute("CombatTarget") == true then
+			local hum = child:FindFirstChildOfClass("Humanoid")
+			local primary = child.PrimaryPart
+			if hum and hum.Health > 0 and primary then
+				local d = (primary.Position - fromPos).Magnitude
+				if d <= bestDist then
+					bestDist = d
+					best = child
+				end
+			end
+		end
+	end
+	return best
+end
+
+function CameraController.ToggleLock(): Model?
+	if lockedTarget then
+		lockedTarget = nil
+		return nil
+	end
+	local char = Players.LocalPlayer.Character
+	local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
+	if not root or not root:IsA("BasePart") then
+		return nil
+	end
+	lockedTarget = findNearestTarget(root.Position)
+	return lockedTarget
+end
+
+function CameraController.GetLockedTarget(): Model?
+	if lockedTarget then
+		local hum = lockedTarget:FindFirstChildOfClass("Humanoid")
+		if not lockedTarget.Parent or not hum or hum.Health <= 0 then
+			lockedTarget = nil
+		end
+	end
+	return lockedTarget
+end
+
+function CameraController.AddMicroPunch(intensity: number)
+	punchOffset =
+		Vector3.new((math.random() - 0.5) * intensity, (math.random() - 0.5) * intensity * 0.6, 0)
+end
+
+function CameraController.GetFlatAimDirection(fromPos: Vector3?): Vector3
+	local target = CameraController.GetLockedTarget()
+	if target and target.PrimaryPart and fromPos then
+		local delta = target.PrimaryPart.Position - fromPos
+		local flat = Vector3.new(delta.X, 0, delta.Z)
+		if flat.Magnitude > 0.05 then
+			return flat.Unit
+		end
+	end
+
 	local camera = Workspace.CurrentCamera
 	if not camera then
 		return Vector3.new(0, 0, -1)
@@ -42,6 +106,12 @@ function CameraController.Init()
 		if input.UserInputType == Enum.UserInputType.MouseButton2 then
 			dragging = true
 			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCurrentPosition
+		elseif
+			input.KeyCode == Enum.KeyCode.Tab
+			or input.UserInputType == Enum.UserInputType.MouseButton3
+			or input.KeyCode == Enum.KeyCode.ButtonR3
+		then
+			CameraController.ToggleLock()
 		end
 	end)
 
@@ -61,7 +131,6 @@ function CameraController.Init()
 				cfg.PitchMaxDeg
 			)
 		elseif input.UserInputType == Enum.UserInputType.Touch and not gameProcessed then
-			-- Right-half screen drag rotates camera on mobile
 			local cam = Workspace.CurrentCamera
 			local screenW = if cam then cam.ViewportSize.X else 1000
 			if input.Position.X > screenW * 0.45 then
@@ -91,6 +160,18 @@ function CameraController.Init()
 
 			camera.CameraType = Enum.CameraType.Scriptable
 
+			local target = CameraController.GetLockedTarget()
+			if target and target.PrimaryPart and not dragging then
+				local toTarget = target.PrimaryPart.Position - root.Position
+				if toTarget.Magnitude > cfg.LockDistance * 1.25 then
+					lockedTarget = nil
+				else
+					local desiredYaw = math.deg(math.atan2(-toTarget.X, -toTarget.Z))
+					local diff = ((desiredYaw - yawDeg + 180) % 360) - 180
+					yawDeg += diff * math.min(1, dt * 6)
+				end
+			end
+
 			local targetAnchor = root.Position + Vector3.new(0, cfg.ShoulderOffset.Y, 0)
 			if not hasAnchor then
 				smoothedAnchor = targetAnchor
@@ -100,10 +181,12 @@ function CameraController.Init()
 				smoothedAnchor = smoothedAnchor:Lerp(targetAnchor, alpha)
 			end
 
+			punchOffset = punchOffset:Lerp(Vector3.zero, math.min(1, dt * 20))
+
 			local rot = CFrame.Angles(0, math.rad(yawDeg), 0)
 				* CFrame.Angles(math.rad(pitchDeg), 0, 0)
 			local shoulderRight = rot.RightVector * cfg.ShoulderOffset.X
-			local focusPoint = smoothedAnchor + shoulderRight
+			local focusPoint = smoothedAnchor + shoulderRight + punchOffset
 			local desiredCamPos = focusPoint - (rot.LookVector * distance)
 
 			local rayParams = RaycastParams.new()

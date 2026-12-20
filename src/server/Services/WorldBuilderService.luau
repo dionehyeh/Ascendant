@@ -1,7 +1,11 @@
 --!strict
 
 local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local CombatTuning = require(Shared.Config.CombatTuning)
 
 local WorldBuilderService = {}
 
@@ -35,6 +39,13 @@ local function makePart(props: {
 	end
 	part.Parent = props.Parent
 	return part
+end
+
+local function weldParts(root: BasePart, child: BasePart)
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = root
+	weld.Part1 = child
+	weld.Parent = root
 end
 
 local function setupAtmosphere()
@@ -73,18 +84,18 @@ local function buildShrine(root: Folder)
 		Parent = root,
 	})
 
-	makePart({
+	local ring = makePart({
 		Name = "ShrineRuneRing",
-		Size = Vector3.new(12, 0.25, 12),
-		CFrame = CFrame.new(0, 1.05, -24),
+		Size = Vector3.new(0.25, 12, 12),
+		CFrame = CFrame.new(0, 1.05, -24) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = Color3.fromRGB(56, 212, 255),
 		Material = Enum.Material.Neon,
 		CanCollide = false,
 		Shape = Enum.PartType.Cylinder,
 		DetailTier = 1,
 		Parent = root,
-	}).Orientation =
-		Vector3.new(0, 0, 90)
+	})
+	ring.Name = "ShrineRuneRing"
 
 	for _, xOffset in { -10, 10 } do
 		makePart({
@@ -130,71 +141,92 @@ local function buildStylizedTree(root: Folder, position: Vector3, scale: number,
 	})
 end
 
-local function buildTrainingDummy(root: Folder, position: Vector3)
-	-- [TEMP_GREYBOX] Phase 1 target construct to validate server-authoritative Astral Wave hits
+local function buildWardenConstruct(root: Folder, position: Vector3): Model
+	-- [TEMP_GREYBOX] Phase 2 telegraphed melee enemy construct
 	local model = Instance.new("Model")
-	model.Name = "WardenDummy_TEMP_GREYBOX"
+	model.Name = "WardenConstruct_TEMP_GREYBOX"
 	model:SetAttribute("CombatTarget", true)
+	model:SetAttribute("EnemyState", "Idle")
+	model:SetAttribute("Exposed", false)
 	model:SetAttribute("DetailTier", 1)
+	model:SetAttribute("HomePosition", position + Vector3.new(0, 3.8, 0))
 
 	local torso = makePart({
 		Name = "HumanoidRootPart",
-		Size = Vector3.new(3.2, 5.2, 2.2),
-		CFrame = CFrame.new(position + Vector3.new(0, 3.6, 0)),
-		Color = Color3.fromRGB(190, 74, 62),
+		Size = Vector3.new(3.6, 5.2, 2.4),
+		CFrame = CFrame.new(position + Vector3.new(0, 3.8, 0)),
+		Color = Color3.fromRGB(112, 54, 62),
+		Anchored = false,
 		DetailTier = 1,
 		Parent = model,
 	})
+
+	local core = makePart({
+		Name = "CoreCrystal",
+		Size = Vector3.new(1.5, 2.0, 2.6),
+		CFrame = CFrame.new(position + Vector3.new(0, 4.1, 0)),
+		Color = Color3.fromRGB(255, 110, 72),
+		Material = Enum.Material.Neon,
+		Anchored = false,
+		CanCollide = false,
+		DetailTier = 1,
+		Parent = model,
+	})
+	weldParts(torso, core)
 
 	local head = makePart({
 		Name = "Head",
 		Size = Vector3.new(2.2, 2.2, 2.2),
-		CFrame = CFrame.new(position + Vector3.new(0, 7.6, 0)),
-		Color = Color3.fromRGB(235, 198, 154),
+		CFrame = CFrame.new(position + Vector3.new(0, 7.8, 0)),
+		Color = Color3.fromRGB(154, 158, 168),
+		Anchored = false,
 		DetailTier = 1,
 		Parent = model,
 	})
+	weldParts(torso, head)
 
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = torso
-	weld.Part1 = head
-	weld.Parent = torso
+	for _, side in { -2.6, 2.6 } do
+		local arm = makePart({
+			Name = if side < 0 then "LeftArm" else "RightArm",
+			Size = Vector3.new(1.2, 4.4, 1.2),
+			CFrame = CFrame.new(position + Vector3.new(side, 4.0, 0)),
+			Color = Color3.fromRGB(130, 134, 144),
+			Anchored = false,
+			CanCollide = false,
+			DetailTier = 1,
+			Parent = model,
+		})
+		weldParts(torso, arm)
+	end
 
 	local humanoid = Instance.new("Humanoid")
-	humanoid.MaxHealth = 120
-	humanoid.Health = 120
-	humanoid.WalkSpeed = 0
+	humanoid.MaxHealth = CombatTuning.Enemy.WardenMaxHealth
+	humanoid.Health = CombatTuning.Enemy.WardenMaxHealth
+	humanoid.WalkSpeed = 9
 	humanoid.JumpPower = 0
-	humanoid.DisplayName = "[TEMP_GREYBOX] Warden Dummy"
+	humanoid.DisplayName = "[TEMP_GREYBOX] Warden Construct"
 	humanoid.Parent = model
 
 	model.PrimaryPart = torso
 	model.Parent = root
-
-	-- Auto-reset HP when depleted so solo testing never locks out
-	humanoid.HealthChanged:Connect(function(hp: number)
-		if hp <= 0 then
-			task.delay(2.5, function()
-				if humanoid.Parent then
-					humanoid.Health = humanoid.MaxHealth
-				end
-			end)
-		end
-	end)
+	return model
 end
 
-function WorldBuilderService.Build()
+function WorldBuilderService.Build(): Model
 	setupAtmosphere()
 
-	if Workspace:FindFirstChild("VerdantOutpost") then
-		return
+	local existing = Workspace:FindFirstChild("VerdantOutpost")
+	if existing then
+		local warden = existing:FindFirstChild("WardenConstruct_TEMP_GREYBOX")
+		if warden and warden:IsA("Model") then
+			return warden
+		end
 	end
 
 	local root = Instance.new("Folder")
 	root.Name = "VerdantOutpost"
 	root.Parent = Workspace
 
-	-- Main 280x280 stud plateau (~80m x 80m)
 	makePart({
 		Name = "PlateauGround",
 		Size = Vector3.new(280, 4, 280),
@@ -205,7 +237,6 @@ function WorldBuilderService.Build()
 		Parent = root,
 	})
 
-	-- Spawn pad facing shrine & dummy
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "OutpostSpawn"
 	spawn.Size = Vector3.new(8, 1, 8)
@@ -217,9 +248,8 @@ function WorldBuilderService.Build()
 	spawn.Parent = root
 
 	buildShrine(root)
-	buildTrainingDummy(root, Vector3.new(0, 1.0, -14))
+	local warden = buildWardenConstruct(root, Vector3.new(0, 1.0, -14))
 
-	-- Ring of stylized placeholder trees & rocks scaled across detail tiers
 	local treePlacements: { { pos: Vector3, scale: number, tier: number } } = {
 		{ pos = Vector3.new(-42, 0, -10), scale = 1.1, tier = 1 },
 		{ pos = Vector3.new(44, 0, -14), scale = 1.2, tier = 1 },
@@ -253,6 +283,8 @@ function WorldBuilderService.Build()
 			Parent = root,
 		})
 	end
+
+	return warden
 end
 
 return WorldBuilderService

@@ -4,6 +4,26 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local FOLDER_NAME = "AscendantRemotes"
 
+export type RemotesTable = {
+	CastAbility: RemoteEvent,
+	LightAttack: RemoteEvent,
+	DodgeIntent: RemoteEvent,
+	AbilityEffect: RemoteEvent,
+	AttackEffect: RemoteEvent,
+	HitFeedback: RemoteEvent,
+	EnemyTelegraph: RemoteEvent,
+}
+
+local REMOTE_NAMES = {
+	"CastAbility",
+	"LightAttack",
+	"DodgeIntent",
+	"AbilityEffect",
+	"AttackEffect",
+	"HitFeedback",
+	"EnemyTelegraph",
+}
+
 local function ensureFolder(): Folder
 	local existing = ReplicatedStorage:FindFirstChild(FOLDER_NAME)
 	if existing and existing:IsA("Folder") then
@@ -28,30 +48,22 @@ end
 
 local Remotes = {}
 
-function Remotes.InitServer(): {
-	CastAbility: RemoteEvent,
-	AbilityEffect: RemoteEvent,
-	HitFeedback: RemoteEvent,
-}
+function Remotes.InitServer(): RemotesTable
 	local folder = ensureFolder()
-	return {
-		CastAbility = getOrCreateRemoteEvent(folder, "CastAbility"),
-		AbilityEffect = getOrCreateRemoteEvent(folder, "AbilityEffect"),
-		HitFeedback = getOrCreateRemoteEvent(folder, "HitFeedback"),
-	}
+	local map: { [string]: RemoteEvent } = {}
+	for _, name in REMOTE_NAMES do
+		map[name] = getOrCreateRemoteEvent(folder, name)
+	end
+	return map :: any
 end
 
-function Remotes.WaitForClient(): {
-	CastAbility: RemoteEvent,
-	AbilityEffect: RemoteEvent,
-	HitFeedback: RemoteEvent,
-}
+function Remotes.WaitForClient(): RemotesTable
 	local folder = ReplicatedStorage:WaitForChild(FOLDER_NAME) :: Folder
-	return {
-		CastAbility = folder:WaitForChild("CastAbility") :: RemoteEvent,
-		AbilityEffect = folder:WaitForChild("AbilityEffect") :: RemoteEvent,
-		HitFeedback = folder:WaitForChild("HitFeedback") :: RemoteEvent,
-	}
+	local map: { [string]: RemoteEvent } = {}
+	for _, name in REMOTE_NAMES do
+		map[name] = folder:WaitForChild(name) :: RemoteEvent
+	end
+	return map :: any
 end
 
 return Remotes

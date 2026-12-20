@@ -30,6 +30,7 @@ downloads/
 *.pck
 *.rbxl
 *.rbxlx
+*.rbxl.lock
 build/
 dist/
 Packages/

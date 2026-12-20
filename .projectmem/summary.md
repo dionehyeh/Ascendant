@@ -19,22 +19,24 @@ ASCENDANT: Realms of Eternity — multiplayer anime-inspired fantasy RPG built o
 - Key files: blueprint.md (constitution v3.0), starter.md (Phase 0 gate), ENGINE_COMPARISON.md, ASSET_REGISTER.md, ARCHITECTURE.md
 - Phase 1 Visual Prototype built (VerdantOutpost greybox, CameraController, MovementController, AbilityController, CombatService, GraphicsController, PrototypeHUD); selene 0 errors/warnings, stylua clean, rojo build ok; pending live Roblox Studio playtest on Windows
 - New feature: feat(phase1): scaffold Rojo project and Phase 1 Verdant Outpost slice [default.project.json]
+- Installed Flatpak Vinegar (org.vinegarhq.Vinegar 1.9.4) on Linux; added user desktop entry for Rofi drun
+- Phase 2 Combat Prototype built: 3-hit light combo, server i-frames dodge with recovery cancel, soft target lock, WardenConstruct telegraphed slam + 1.4s Exposed counter window, HUD bars; selene 0 errors/warnings, rojo build ok (25.6K)
 
 ## Key files
 - `ENGINE_COMPARISON.md`
 - `TECHNICAL_DECISIONS.md`
 - `PROJECT_STATUS.md`
 - `dionehyeh/Ascendant.git`
+- `blueprint.md`
 - `ASSET_REGISTER.md`
 - `ARCHITECTURE.md`
-- `blueprint.md`
 - `starter.md`
-- `default.project.json`
-- `src/client/Controllers/CameraController.luau`
 - `rokit.toml`
 - `selene.toml`
-- `src/client/Bootstrap.client.luau`
+- `src/client/Controllers/CameraController.luau`
 - `src/client/Controllers/AbilityController.luau`
+- `default.project.json`
+- `src/client/Bootstrap.client.luau`
 
 ## Open questions
 - None logged yet.

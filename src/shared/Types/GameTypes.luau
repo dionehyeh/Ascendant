@@ -26,7 +26,20 @@ export type AbilitySpec = {
 	WindupSeconds: number,
 	TravelSpeed: number,
 	BaseDamage: number,
+	CounterMultiplier: number,
 	Limitation: string,
 }
+
+export type LightStepSpec = {
+	Step: number,
+	Damage: number,
+	RangeStuds: number,
+	WidthStuds: number,
+	CooldownSeconds: number,
+	StepImpulse: number,
+	CounterMultiplier: number,
+}
+
+export type EnemyState = "Idle" | "Windup" | "Strike" | "Exposed" | "Recovery"
 
 return {}

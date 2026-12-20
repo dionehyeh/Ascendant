@@ -1,6 +1,6 @@
 # Project Status
 
-**Current Phase:** Phase 1 — Visual Prototype (Roblox `Luau` + `Rojo` Approved)  
+**Current Phase:** Phase 2 — Combat Prototype (Built; Pending Live Playtest)  
 **Target Budget:** ₹0  
 **Repository:** `https://github.com/dionehyeh/Ascendant.git`
 
@@ -30,11 +30,12 @@
 
 ## Active Blockers / Gate
 
-- **Phase 1 Visual Prototype built and validated offline** (`stylua`, `selene` 0 errors/0 warnings, `rojo build` succeeded).
-- **Pending Live Playtest:** Open `Ascendant.rbxl` (or sync via `rojo serve`) in Windows Roblox Studio to verify 3rd-person camera, dash, *Astral Wave*, dummy hit feedback, and Potato/Balanced/High/Ultra lighting tiers.
+- **Phase 1 verified in Studio** via Vinegar on CachyOS Linux (movement, camera, dash, *Astral Wave* confirmed working).
+- **Phase 2 Combat Prototype built** (3-hit light combo, dodge i-frames + attack cancel, soft target lock, telegraphed `WardenConstruct_TEMP_GREYBOX` slam + `1.4s` Exposed counter window, player/enemy HUD).
+- **Pending Live Playtest:** Reopen `Ascendant.rbxl` in Studio (Vinegar or Windows) and hit **Play** to verify Phase 2 combat feel before starting Phase 3 (Progression).
 
 ## Next Steps
 
-1. Install Zed on Linux (`sudo pacman -S zed`) if desired for editing.
-2. Boot Windows, open `Documents\Ascendant\Ascendant.rbxl` in Roblox Studio, and playtest Phase 1.
-3. Report camera/movement/spell feel feedback before starting Phase 2 (Combat Prototype).
+1. Reopen `Ascendant.rbxl` in Studio and hit **Play**.
+2. Test `LMB` 3-hit combo, `LeftShift` dodge through Warden's `0.75s` red slam telegraph, `Q` *Astral Wave* during `1.4s` cyan `EXPOSED` window (`1.5x` Counter), and `Tab`/`MMB` target lock.
+3. Report combat pacing/feel feedback before starting Phase 3 (Progression Prototype).
