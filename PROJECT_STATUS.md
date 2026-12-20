@@ -1,8 +1,8 @@
 # Project Status
 
-**Current Phase:** Phase 0 — Feasibility and Foundation (Pending Engine Approval)  
+**Current Phase:** Phase 1 — Visual Prototype (Roblox `Luau` + `Rojo` Approved)  
 **Target Budget:** ₹0  
-**Repository:** `https://github.com/dionehyeh/Ascendant.git` (cleaned for fresh Phase 0 restart)
+**Repository:** `https://github.com/dionehyeh/Ascendant.git`
 
 ## Confirmed Environment Inspection (2026-12-20)
 
@@ -14,8 +14,8 @@
 | RAM / Swap | 7.1 GiB RAM (2.1 GiB available at inspection) / 15 GiB Swap |
 | GPUs | NVIDIA GeForce RTX 2050 (4 GiB VRAM, driver `620.85.02`) + AMD Radeon Vega iGPU (`Mesa 26.3.2`, OpenGL 4.6) |
 | Free Disk | 168 GiB available on `/dev/nvme0n1p5` (`/`, `/home`) |
-| Installed CLI / Dev Tools | `git`, `gh` (logged in as `dionehyeh`), `python3`, `node`, `npm`, `rustc`, `cargo`, `nvim`, `vim`, `agy`, `tokless`, `codegraph` |
-| Missing Tools (Not Installed) | `code` (VS Code), `blender`, `godot` / `godot4`, `rojo`, `rokit`, `aftman`, `wally`, `selene`, `stylua`, `wine`, `proton`, `steam`, `lutris`, `vinegar`, `sober`, `java` (OpenJDK), `adb`, `vulkaninfo`, `flatpak`, `snap` |
+| Installed CLI / Dev Tools | `git`, `gh` (logged in as `dionehyeh`), `python3`, `node`, `npm`, `rustc`, `cargo`, `nvim`, `vim`, `agy`, `tokless`, `codegraph`, `rokit` (`1.2.0`), `rojo` (`7.8.1`), `selene` (`0.33.0`), `stylua` (`2.7.0`), `luau-lsp` (`1.71.0`) |
+| Missing Tools (Not Installed) | `zed` (available via `pacman`), `blender`, `wine`, `proton`, `vinegar`, `java`, `adb` |
 | Antigravity Capabilities | File read/write/edit, shell commands, web search, CodeGraph (`codegraph_explore`), Context-Mode (`ctx_*`), ProjectMem (`add_decision`, `add_note`, `log_issue`, etc.), subagents |
 
 ## Workflow Capabilities Assessment
@@ -30,12 +30,11 @@
 
 ## Active Blockers / Gate
 
-- **Gate:** Engine approval required from developer (`Roblox` vs `Godot`) before initializing project files, installing engine toolchains, or starting Phase 1 prototype.
-- **No gameplay code, models, or engine project files created yet** per `starter.md` stop condition.
+- **Phase 1 Visual Prototype built and validated offline** (`stylua`, `selene` 0 errors/0 warnings, `rojo build` succeeded).
+- **Pending Live Playtest:** Open `Ascendant.rbxl` (or sync via `rojo serve`) in Windows Roblox Studio to verify 3rd-person camera, dash, *Astral Wave*, dummy hit feedback, and Potato/Balanced/High/Ultra lighting tiers.
 
-## Next Steps (After Approval)
+## Next Steps
 
-1. Approve target engine (`Roblox` or `Godot`).
-2. Install only the approved engine's minimal Linux toolchain (`rokit`/`rojo`/`selene`/`stylua` + `vinegar` for Roblox; OR `godot` + `blender` for Godot).
-3. Initialize engine project skeleton per [ARCHITECTURE.md](ARCHITECTURE.md).
-4. Execute Phase 1 Visual Prototype (small outdoor settlement slice, 1 character, camera, movement, 1 ability, 4 graphics profiles).
+1. Install Zed on Linux (`sudo pacman -S zed`) if desired for editing.
+2. Boot Windows, open `Documents\Ascendant\Ascendant.rbxl` in Roblox Studio, and playtest Phase 1.
+3. Report camera/movement/spell feel feedback before starting Phase 2 (Combat Prototype).

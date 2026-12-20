@@ -36,4 +36,4 @@ Evaluation against ASCENDANT's exact constraints: solo beginner backend-focused 
 - **Alternative if You Prioritise Native Linux + Full Ownership Over MMORPG Scale: Godot 4 (`Compatibility` renderer)**
   - Choose Godot only if you are willing to pivot Phase 4+ from a public ₹0-hosted MMORPG to small-scale peer-hosted co-op / singleplayer or pay for VPS hosting and store developer accounts later.
 
-**Status:** Waiting for developer decision before initializing either engine.
+**Status:** **Approved by developer — Roblox (`Luau` + `Rojo` + `Git`)** on 2026-12-20. Linux primary development (`Zed` + `Rojo`), dual-boot Windows Roblox Studio testing.

@@ -1,0 +1,45 @@
+{
+	"name": "Ascendant",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"$className": "ReplicatedStorage",
+			"Shared": {
+				"$path": "src/shared"
+			}
+		},
+		"ServerScriptService": {
+			"$className": "ServerScriptService",
+			"Server": {
+				"$path": "src/server"
+			}
+		},
+		"StarterPlayer": {
+			"$className": "StarterPlayer",
+			"StarterPlayerScripts": {
+				"$className": "StarterPlayerScripts",
+				"Client": {
+					"$path": "src/client"
+				}
+			}
+		},
+		"Lighting": {
+			"$className": "Lighting",
+			"$properties": {
+				"Brightness": 2.4,
+				"ClockTime": 14.5,
+				"EnvironmentDiffuseScale": 0.65,
+				"EnvironmentSpecularScale": 0.45,
+				"GlobalShadows": true,
+				"OutdoorAmbient": [0.34, 0.4, 0.5],
+				"ShadowSoftness": 0.25
+			}
+		},
+		"Workspace": {
+			"$className": "Workspace",
+			"$properties": {
+				"FilteringEnabled": true
+			}
+		}
+	}
+}

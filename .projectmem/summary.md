@@ -11,21 +11,23 @@ ASCENDANT: Realms of Eternity — multiplayer anime-inspired fantasy RPG built o
 ## Decisions
 - Phase 0 restart on dionehyeh/Ascendant.git with zero gameplay code until engine approval (TECHNICAL_DECISIONS.md)
 - Recommend Roblox (Luau + Rojo) as primary candidate for 0-budget multiplayer hosting, with Godot 4 as native-Linux alternative; awaiting developer approval (ENGINE_COMPARISON.md)
+- Approved Roblox (Luau + Rojo + Git) as target engine; Linux dev (Zed + Rojo) and Windows Studio testing (TD-003)
 
 ## Notes
 - gotcha: Stock Proton/Wine fails for Roblox Studio on Linux; use Vinegar (custom Wine wrapper) if Roblox is approved (ENGINE_COMPARISON.md)
 - gotcha: Host RAM is 7.1 GiB (with 15 GiB swap); keep textures downscaled (256-512px) and close heavy apps during Studio/Godot runs (PROJECT_STATUS.md)
 - Key files: blueprint.md (constitution v3.0), starter.md (Phase 0 gate), ENGINE_COMPARISON.md, ASSET_REGISTER.md, ARCHITECTURE.md
+- Phase 1 Visual Prototype built (VerdantOutpost greybox, CameraController, MovementController, AbilityController, CombatService, GraphicsController, PrototypeHUD); selene 0 errors/warnings, stylua clean, rojo build ok; pending live Roblox Studio playtest on Windows
 
 ## Key files
 - `ENGINE_COMPARISON.md`
-- `TECHNICAL_DECISIONS.md`
 - `dionehyeh/Ascendant.git`
+- `TECHNICAL_DECISIONS.md`
 - `PROJECT_STATUS.md`
 - `blueprint.md`
-- `ASSET_REGISTER.md`
-- `ARCHITECTURE.md`
 - `starter.md`
+- `ARCHITECTURE.md`
+- `ASSET_REGISTER.md`
 
 ## Open questions
 - None logged yet.
