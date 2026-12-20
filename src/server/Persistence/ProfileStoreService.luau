@@ -13,7 +13,7 @@ local Remotes = require(Shared.Net.Remotes)
 type PlayerProfile = GameTypes.PlayerProfile
 type RemotesTable = Remotes.RemotesTable
 
-local SCHEMA_VERSION = 3
+local SCHEMA_VERSION = 4
 
 local ProfileStoreService = {}
 
@@ -33,9 +33,17 @@ local function createDefaultProfile(): PlayerProfile
 		},
 		FactionId = nil,
 		GuildId = nil,
+		EquippedTitle = "OutpostWanderer",
+		UnlockedTitles = {
+			OutpostWanderer = true,
+		},
+		HousingTier = 1,
+		HighestSpireFloor = 0,
+		CompanionActive = true,
+		ParryCount = 0,
 		Level = 1,
 		XP = 0,
-		Aurels = 50,
+		Aurels = 60,
 		SmithingLevel = 1,
 		SmithingXP = 0,
 		AlchemyLevel = 1,
@@ -79,6 +87,11 @@ local function migrateProfile(raw: unknown): PlayerProfile
 		else table.clone(defaults.UnlockedClasses)
 	unlocked.Bladeweaver = true
 
+	local titles = if typeof(data.UnlockedTitles) == "table"
+		then table.clone(data.UnlockedTitles)
+		else table.clone(defaults.UnlockedTitles)
+	titles.OutpostWanderer = true
+
 	local masteryRank = tonumber(data.SkillMasteryRank)
 		or tonumber(data.AstralMasteryRank)
 		or defaults.SkillMasteryRank
@@ -95,6 +108,16 @@ local function migrateProfile(raw: unknown): PlayerProfile
 		UnlockedClasses = unlocked,
 		FactionId = if typeof(data.FactionId) == "string" then data.FactionId else nil,
 		GuildId = if typeof(data.GuildId) == "string" then data.GuildId else nil,
+		EquippedTitle = if typeof(data.EquippedTitle) == "string"
+			then data.EquippedTitle
+			else defaults.EquippedTitle,
+		UnlockedTitles = titles,
+		HousingTier = math.max(1, math.floor(tonumber(data.HousingTier) or 1)),
+		HighestSpireFloor = math.max(0, math.floor(tonumber(data.HighestSpireFloor) or 0)),
+		CompanionActive = if data.CompanionActive == nil
+			then true
+			else (data.CompanionActive == true),
+		ParryCount = math.max(0, math.floor(tonumber(data.ParryCount) or 0)),
 		Level = math.max(1, math.floor(tonumber(data.Level) or defaults.Level)),
 		XP = math.max(0, math.floor(tonumber(data.XP) or defaults.XP)),
 		Aurels = math.max(0, math.floor(tonumber(data.Aurels) or defaults.Aurels)),
@@ -186,7 +209,7 @@ function ProfileStoreService.Init(remotes: RemotesTable)
 
 	if game.PlaceId > 0 then
 		local ok, store = pcall(function()
-			return DataStoreService:GetDataStore("AscendantProfiles_v3")
+			return DataStoreService:GetDataStore("AscendantProfiles_v4")
 		end)
 		if ok then
 			dataStore = store

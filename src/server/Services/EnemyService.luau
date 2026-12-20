@@ -90,6 +90,7 @@ local function resolveStrikeDamage(
 					remotes.HitFeedback:FireClient(player, root.Position, 0, "Dodged")
 				elseif outcome == "Parried" then
 					anyParried = true
+					ProgressionService.RecordParry(player)
 					remotes.HitFeedback:FireClient(player, root.Position, 0, "Parried")
 				elseif outcome == "Guarded" then
 					hum:TakeDamage(finalDmg)
@@ -104,7 +105,12 @@ local function resolveStrikeDamage(
 	return anyParried
 end
 
-function EnemyService.StartEnemy(model: Model, spec: EnemyArchetypeSpec, remotes: RemotesTable)
+function EnemyService.StartEnemy(
+	model: Model,
+	spec: EnemyArchetypeSpec,
+	remotes: RemotesTable,
+	oneShot: boolean?
+)
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
 	local root = model.PrimaryPart
 	if not humanoid or not root then
@@ -115,7 +121,6 @@ function EnemyService.StartEnemy(model: Model, spec: EnemyArchetypeSpec, remotes
 	local floorY = homePos.Y - (root.Size.Y * 0.5) - 0.1
 	local patternIndex = 0
 
-	-- Burn DoT & Frostbite slow tick task
 	task.spawn(function()
 		while model.Parent do
 			task.wait(0.6)
@@ -149,6 +154,10 @@ function EnemyService.StartEnemy(model: Model, spec: EnemyArchetypeSpec, remotes
 						spec.RewardAurels,
 						spec.DropItemId
 					)
+				end
+
+				if oneShot then
+					return
 				end
 
 				task.wait(5.0)

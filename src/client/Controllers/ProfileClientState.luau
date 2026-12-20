@@ -31,6 +31,7 @@ local currentProfile: PlayerProfile? = nil
 local currentParties: PartySnapshot = {}
 local currentGuilds: GuildSnapshot = { Guilds = {}, Territories = {}, Factions = {} }
 local currentTrade: any = nil
+local currentWorldEvent = ""
 
 local profileListeners: { (PlayerProfile) -> () } = {}
 local partyListeners: { (PartySnapshot) -> () } = {}
@@ -54,11 +55,17 @@ function ProfileClientState.GetTradeSession(): any
 	return currentTrade
 end
 
+function ProfileClientState.GetWorldEvent(): string
+	return currentWorldEvent
+end
+
 function ProfileClientState.GetZoneName(pos: Vector3?): string
 	if not pos then
 		return "Verdant Outpost"
 	end
-	if pos.Y > 60 and pos.Z < -140 then
+	if pos.Y > 125 and pos.Z < -140 then
+		return "Abyssal Spire Arena"
+	elseif pos.Y > 60 and pos.Z < -140 then
 		return "Shattered Sanctum (Boss)"
 	elseif pos.X > 110 then
 		return "Frostfang Ridge"
@@ -132,6 +139,10 @@ function ProfileClientState.Init(remotes: RemotesTable)
 		for _, cb in tradeListeners do
 			cb(currentTrade)
 		end
+	end)
+
+	remotes.WorldEventSync.OnClientEvent:Connect(function(banner: string)
+		currentWorldEvent = banner or ""
 	end)
 
 	remotes.NotifyToast.OnClientEvent:Connect(function(message: string)

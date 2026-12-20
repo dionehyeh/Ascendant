@@ -1,6 +1,6 @@
 # Project Status
 
-**Current Phase:** Phase 5–8 Core Systems Complete (Multi-Region, 5 Classes, Race Evo, 3 Professions, Guilds/Territory, Trade, Bosses — Built; Pending Playtest)  
+**Current Phase:** Phases 5–8 Complete Vertical Slice (NTE Full-Body Procedural Animator, Afterimages, Cliffs/Waterfall, Housing, Abyssal Spire, Companion, Rift Events — Built)  
 **Target Budget:** ₹0  
 **Repository:** `https://github.com/dionehyeh/Ascendant.git`
 
@@ -31,11 +31,10 @@
 ## Active Blockers / Gate
 
 - **10-Iteration Feature Leap built on Linux** (`Ascendant.rbxl` ready to open and press Play).
-- **Implemented Systems:**
-  - **World & Art:** Multi-region world (`Verdant Outpost`, `Ruined Shrine`, `Frostfang Ridge`, `Emberpeak Caldera`, `Shattered Sanctum`, `Aetherial Duel Ring`) with timber-stone buildings, lantern posts, 3-cluster trees, fluted pillars, Waystones `[T]`, and articulated enemy/boss silhouettes.
-  - **Combat Depth:** 3-hit combo (`LMB`), Heavy Guard-Breaker (`[X]`), Guard & Perfect Parry (`[Z]` extending enemy `EXPOSED`), 9 class skills (`[Q]`/`[R]`/`[V]`), Status Effects (`Burn` DoT, `Frostbite` slow, `Ward` DR, `Fury` +25%).
-  - **Progression & Economy:** 3 Races w/ Lv.4 Evolution, 5 Classes (`Bladeweaver`, `Pyromancer`, `Frostwarden`, `Shadowstalker`, `AstralSovereign`), 3 Professions (Smithing Weapons+Armor, Alchemy Potions `[1]`/`[2]`/`[3]`, Runic Enchanting `[N]`), Merchant Shop `[M]`, Atomic Player-to-Player Trade `[Y]`.
-  - **Social & World Politics:** Parties `[P]`, Guilds & 3 Factions `[G]`, 2 Territory Banners (`ShrineBastion`, `FrostfangWatch`), Opt-In PvP Duel Ring, `Archon of Ash` & `Chrono Titan` World Boss, `SchemaVersion = 3`.
+- **Implemented Systems (30x Expansion):**
+  - **NTE-Style Procedural Combat Animator:** Full-body `Motor6D.Transform` overrides (`Root` 360° spin on Step 2, aerial hop slam on Step 3, Heavy `[X]` overhead cleave, `[Z]` Guard pose), glowing Class Mantle, **translucent Dash/Skill Afterimages**, layered inner+outer anime slash ribbons & shockwave rings.
+  - **Living Canyon World:** Perimeter cliff walls, glowing Mana Waterfall, rotating rune rings & Waystone spires, **Player Sanctuary Housing Plot `[H]`** (Tier 1–3 upgradeable structures), **Abyssal Spire Endless Trial**, **Astral Wisp Companion `[U]`**, **Periodic Aether Rift World Events**, and **Titles** overhead crest (`TitleDefs`).
+  - **Core RPG:** 3 Races w/ Lv.4 Evolution, 5 Classes (9 skills), Smithing/Alchemy/Enchanting, Merchant Shop `[M]`, Atomic Trade `[Y]`, Guilds/Factions/Territory `[G]`, Opt-In Duel PvP, `Archon of Ash` & `Chrono Titan`, `SchemaVersion = 4`.
 - **Pending Live Playtest:** Reopen `Ascendant.rbxl` in Studio via Vinegar and hit **Play**.
 
 ## Next Steps

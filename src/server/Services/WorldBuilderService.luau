@@ -51,8 +51,8 @@ local function setupAtmosphere()
 		local cc = Instance.new("ColorCorrectionEffect")
 		cc.Name = "OutpostColorCorrection"
 		cc.Enabled = true
-		cc.Saturation = 0.12
-		cc.Contrast = 0.06
+		cc.Saturation = 0.14
+		cc.Contrast = 0.08
 		cc.TintColor = Color3.fromRGB(255, 250, 242)
 		cc.Parent = Lighting
 	end
@@ -135,7 +135,7 @@ local function weldParts(root: BasePart, child: BasePart)
 	weld.Parent = root
 end
 
-local function buildEnemyModel(
+function WorldBuilderService.SpawnEnemyModel(
 	root: Folder,
 	spec: EnemyArchetypeSpec,
 	position: Vector3,
@@ -188,7 +188,6 @@ local function buildEnemyModel(
 	})
 	weldParts(torso, head)
 
-	-- Shoulder pauldrons + boss crown/weapon silhouette
 	for _, side in { -1, 1 } do
 		local pauldron = makePart({
 			Name = if side < 0 then "LeftPauldron" else "RightPauldron",
@@ -263,6 +262,7 @@ function WorldBuilderService.Build(): (Folder, { { Model: Model, Spec: EnemyArch
 	spawn.TopSurface = Enum.SurfaceType.Smooth
 	spawn.Parent = root
 
+	WorldZones.BuildCanyonCliffs(root)
 	WorldZones.BuildTownAndBridge(root)
 	WorldZones.BuildShrineAndSanctum(root)
 	WorldZones.BuildFrostEmberAndColosseum(root)
@@ -270,7 +270,7 @@ function WorldBuilderService.Build(): (Folder, { { Model: Model, Spec: EnemyArch
 
 	local enemies = {
 		{
-			Model = buildEnemyModel(
+			Model = WorldBuilderService.SpawnEnemyModel(
 				root,
 				CombatTuning.Enemies.Warden,
 				Vector3.new(0, 1.0, -22),
@@ -281,7 +281,7 @@ function WorldBuilderService.Build(): (Folder, { { Model: Model, Spec: EnemyArch
 			Spec = CombatTuning.Enemies.Warden,
 		},
 		{
-			Model = buildEnemyModel(
+			Model = WorldBuilderService.SpawnEnemyModel(
 				root,
 				CombatTuning.Enemies.Stalker,
 				Vector3.new(26, 1.0, -12),
@@ -292,7 +292,7 @@ function WorldBuilderService.Build(): (Folder, { { Model: Model, Spec: EnemyArch
 			Spec = CombatTuning.Enemies.Stalker,
 		},
 		{
-			Model = buildEnemyModel(
+			Model = WorldBuilderService.SpawnEnemyModel(
 				root,
 				CombatTuning.Enemies.Stalker,
 				Vector3.new(-28, 1.0, -14),
@@ -303,7 +303,7 @@ function WorldBuilderService.Build(): (Folder, { { Model: Model, Spec: EnemyArch
 			Spec = CombatTuning.Enemies.Stalker,
 		},
 		{
-			Model = buildEnemyModel(
+			Model = WorldBuilderService.SpawnEnemyModel(
 				root,
 				CombatTuning.Enemies.FrostGolem,
 				Vector3.new(205, 1.0, -16),
@@ -314,7 +314,7 @@ function WorldBuilderService.Build(): (Folder, { { Model: Model, Spec: EnemyArch
 			Spec = CombatTuning.Enemies.FrostGolem,
 		},
 		{
-			Model = buildEnemyModel(
+			Model = WorldBuilderService.SpawnEnemyModel(
 				root,
 				CombatTuning.Enemies.EmberHound,
 				Vector3.new(-192, 1.0, -24),
@@ -325,7 +325,7 @@ function WorldBuilderService.Build(): (Folder, { { Model: Model, Spec: EnemyArch
 			Spec = CombatTuning.Enemies.EmberHound,
 		},
 		{
-			Model = buildEnemyModel(
+			Model = WorldBuilderService.SpawnEnemyModel(
 				root,
 				CombatTuning.Enemies.Archon,
 				Vector3.new(0, 82.0, -225),
@@ -336,7 +336,7 @@ function WorldBuilderService.Build(): (Folder, { { Model: Model, Spec: EnemyArch
 			Spec = CombatTuning.Enemies.Archon,
 		},
 		{
-			Model = buildEnemyModel(
+			Model = WorldBuilderService.SpawnEnemyModel(
 				root,
 				CombatTuning.Enemies.ChronoTitan,
 				Vector3.new(210, 1.0, -66),

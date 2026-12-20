@@ -142,6 +142,13 @@ export type QuestSpec = {
 	RewardAurels: number,
 }
 
+export type TitleSpec = {
+	Id: string,
+	Name: string,
+	RequirementText: string,
+	Color: Color3,
+}
+
 export type PlayerProfile = {
 	SchemaVersion: number,
 	RaceId: string,
@@ -151,6 +158,12 @@ export type PlayerProfile = {
 	UnlockedClasses: { [string]: boolean },
 	FactionId: string?,
 	GuildId: string?,
+	EquippedTitle: string,
+	UnlockedTitles: { [string]: boolean },
+	HousingTier: number,
+	HighestSpireFloor: number,
+	CompanionActive: boolean,
+	ParryCount: number,
 	Level: number,
 	XP: number,
 	Aurels: number,

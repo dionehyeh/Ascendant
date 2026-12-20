@@ -17,6 +17,7 @@ local GraphicsController = require(script.Parent.GraphicsController)
 local MovementController = require(script.Parent.MovementController)
 local ProceduralAnimController = require(script.Parent.ProceduralAnimController)
 local ProfileClientState = require(script.Parent.ProfileClientState)
+local VfxDirector = require(script.Parent.VfxDirector)
 
 type AbilitySpec = GameTypes.AbilitySpec
 type RemotesTable = Remotes.RemotesTable
@@ -31,35 +32,24 @@ local function spawnWindupRing(character: Model, spec: AbilitySpec)
 	if not root or not root:IsA("BasePart") then
 		return
 	end
-
-	local ring = Instance.new("Part")
-	ring.Name = "SkillWindupRing"
-	ring.Shape = Enum.PartType.Cylinder
-	ring.Size = Vector3.new(0.2, 6, 6)
-	ring.CFrame = CFrame.new(root.Position - Vector3.new(0, 2.5, 0))
-		* CFrame.Angles(0, 0, math.rad(90))
-	ring.Anchored = true
-	ring.CanCollide = false
-	ring.Material = Enum.Material.Neon
-	ring.Color = spec.Color
-	ring.Transparency = 0.25
-	ring.Parent = Workspace
-
-	TweenService:Create(
-		ring,
-		TweenInfo.new(spec.WindupSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Size = Vector3.new(0.2, 10, 10), Transparency = 1 }
-	):Play()
-
-	task.delay(spec.WindupSeconds + 0.05, function()
-		ring:Destroy()
-	end)
+	VfxDirector.SpawnShockwaveRing(
+		root.Position - Vector3.new(0, 2.4, 0),
+		spec.Color,
+		11,
+		math.max(0.14, spec.WindupSeconds)
+	)
 end
 
 local function spawnSkillVfx(spec: AbilitySpec, origin: Vector3, dir: Vector3)
 	local particleScale = GraphicsController.GetParticleScale()
 
 	if spec.Kind == "Nova" or spec.Kind == "ShieldBurst" then
+		VfxDirector.SpawnShockwaveRing(
+			origin - Vector3.new(0, 2.0, 0),
+			spec.Color,
+			spec.WidthStuds,
+			0.35
+		)
 		local sphere = Instance.new("Part")
 		sphere.Name = "RadialSkillVFX"
 		sphere.Shape = Enum.PartType.Ball
@@ -87,10 +77,16 @@ local function spawnSkillVfx(spec: AbilitySpec, origin: Vector3, dir: Vector3)
 	end
 
 	if spec.Kind == "Judgement" then
-		CameraController.AddFovPulse(7)
+		CameraController.AddFovPulse(8)
+		VfxDirector.SpawnShockwaveRing(
+			origin + dir * 12 - Vector3.new(0, 2.0, 0),
+			spec.Color,
+			28,
+			0.45
+		)
 		local beam = Instance.new("Part")
 		beam.Name = "SovereignBeam"
-		beam.Size = Vector3.new(spec.WidthStuds * 0.65, 22, spec.RangeStuds)
+		beam.Size = Vector3.new(spec.WidthStuds * 0.65, 24, spec.RangeStuds)
 		beam.CFrame = CFrame.lookAt(
 			origin + dir * (spec.RangeStuds * 0.5) + Vector3.new(0, 7, 0),
 			origin + dir * 80
@@ -113,7 +109,6 @@ local function spawnSkillVfx(spec: AbilitySpec, origin: Vector3, dir: Vector3)
 		return
 	end
 
-	-- Wave / Bolt / DashSlash / BlinkStrike projectile ribbon
 	local travelTime = spec.RangeStuds / spec.TravelSpeed
 	local part = Instance.new("Part")
 	part.Name = spec.Id .. "_VFX"
@@ -201,8 +196,9 @@ function AbilityController.TriggerSlot(slot: "Q" | "R" | "V"): boolean
 	root.CFrame = CFrame.lookAt(root.Position, root.Position + aimDir)
 
 	if spec.Kind == "DashSlash" or spec.Kind == "BlinkStrike" then
-		CameraController.AddFovPulse(5)
-		MovementController.ApplyPlaneImpulse(aimDir, 86, 0.22)
+		CameraController.AddFovPulse(6)
+		MovementController.ApplyPlaneImpulse(aimDir, 88, 0.22)
+		VfxDirector.SpawnAfterimages(character, spec.Color, 4, 0.045)
 	end
 
 	remotesRef.CastAbility:FireServer(spec.Id, aimDir)
@@ -242,6 +238,8 @@ function AbilityController.Init(remotes: RemotesTable)
 			AbilityController.TriggerSlot("R")
 		elseif input.KeyCode == Enum.KeyCode.V or input.KeyCode == Enum.KeyCode.ButtonY then
 			AbilityController.TriggerSlot("V")
+		elseif input.KeyCode == Enum.KeyCode.U then
+			remotesRef.ToggleCompanion:FireServer()
 		elseif input.KeyCode == Enum.KeyCode.One then
 			remotesRef.UseItem:FireServer("VitalityElixir")
 		elseif input.KeyCode == Enum.KeyCode.Two then

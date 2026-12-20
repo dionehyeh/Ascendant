@@ -29,6 +29,7 @@ local function buildWaystone(
 		DetailTier = 1,
 		Parent = parent,
 	})
+	spire:SetAttribute("AnimatedSpin", true)
 	WorldArtHelper.AddLight(spire, color, 24, 1.5)
 	WorldArtHelper.AttachPrompt(spire, "Waystone", title, {
 		InteractKind = "Waystone",
@@ -67,11 +68,77 @@ local function buildTerritoryBanner(
 	})
 end
 
+function WorldZones.BuildCanyonCliffs(root: Folder)
+	local makePart = WorldArtHelper.MakePart
+
+	-- Perimeter stepped cliff walls so world sits inside a fantasy valley basin
+	local cliffWalls = {
+		{
+			pos = Vector3.new(0, 14, 142),
+			size = Vector3.new(280, 32, 16),
+			color = Color3.fromRGB(86, 94, 102),
+		},
+		{
+			pos = Vector3.new(-86, 14, -142),
+			size = Vector3.new(108, 32, 16),
+			color = Color3.fromRGB(86, 94, 102),
+		},
+		{
+			pos = Vector3.new(86, 14, -142),
+			size = Vector3.new(108, 32, 16),
+			color = Color3.fromRGB(86, 94, 102),
+		},
+		{
+			pos = Vector3.new(-262, 14, -25),
+			size = Vector3.new(16, 32, 148),
+			color = Color3.fromRGB(64, 54, 58),
+		},
+		{
+			pos = Vector3.new(262, 14, -25),
+			size = Vector3.new(16, 32, 148),
+			color = Color3.fromRGB(168, 190, 212),
+		},
+	}
+	for i, cw in cliffWalls do
+		makePart({
+			Name = "ValleyCliff_" .. tostring(i),
+			Size = cw.size,
+			CFrame = CFrame.new(cw.pos),
+			Color = cw.color,
+			Material = Enum.Material.Slate,
+			DetailTier = 2,
+			Parent = root,
+		})
+	end
+
+	-- Western Mana Waterfall pouring from cliff into ManaStream
+	makePart({
+		Name = "ManaWaterfallCliff",
+		Size = Vector3.new(14, 28, 22),
+		CFrame = CFrame.new(-136, 12, 6),
+		Color = Color3.fromRGB(82, 90, 98),
+		Material = Enum.Material.Slate,
+		DetailTier = 1,
+		Parent = root,
+	})
+	local fall = makePart({
+		Name = "ManaWaterfallStream",
+		Size = Vector3.new(2.2, 26, 11),
+		CFrame = CFrame.new(-128.5, 13, 6),
+		Color = Color3.fromRGB(80, 222, 255),
+		Material = Enum.Material.Neon,
+		Transparency = 0.25,
+		CanCollide = false,
+		DetailTier = 1,
+		Parent = root,
+	})
+	WorldArtHelper.AddLight(fall, Color3.fromRGB(80, 222, 255), 26, 1.4)
+end
+
 function WorldZones.BuildTownAndBridge(root: Folder)
 	local makePart = WorldArtHelper.MakePart
 	local attachPrompt = WorldArtHelper.AttachPrompt
 
-	-- Cobblestone Avenue + Town Plaza
 	makePart({
 		Name = "TownPlazaStone",
 		Size = Vector3.new(44, 0.4, 42),
@@ -106,10 +173,9 @@ function WorldZones.BuildTownAndBridge(root: Folder)
 		)
 	end
 
-	-- Shimmering Mana Stream + Waterfall Drop (West Cliff)
 	makePart({
 		Name = "ManaStream",
-		Size = Vector3.new(276, 0.3, 12),
+		Size = Vector3.new(258, 0.3, 12),
 		CFrame = CFrame.new(0, 0.08, 6),
 		Color = Color3.fromRGB(64, 196, 232),
 		Material = Enum.Material.Glass,
@@ -139,7 +205,6 @@ function WorldZones.BuildTownAndBridge(root: Folder)
 		})
 	end
 
-	-- Guild & Outpost Timber Hall (East)
 	WorldArtHelper.BuildTimberBuilding(
 		root,
 		Vector3.new(26, 0, 38),
@@ -158,7 +223,6 @@ function WorldZones.BuildTownAndBridge(root: Folder)
 		InteractKind = "OpenGuild",
 	})
 
-	-- Merchant Lyra Stall (South-East)
 	WorldArtHelper.BuildTimberBuilding(
 		root,
 		Vector3.new(14, 0, 22),
@@ -177,7 +241,7 @@ function WorldZones.BuildTownAndBridge(root: Folder)
 		InteractKind = "NpcMerchant",
 	})
 
-	-- Forge, Enchanting Altar & Alchemy Courtyard (West)
+	-- Forge, Alchemy & Enchant Courtyard
 	makePart({
 		Name = "ForgePad",
 		Size = Vector3.new(26, 0.8, 22),
@@ -239,6 +303,30 @@ function WorldZones.BuildTownAndBridge(root: Folder)
 	})
 	WorldArtHelper.AddLight(enchantAltar, Color3.fromRGB(185, 112, 255), 20, 1.4)
 
+	-- Personal Sanctuary Housing Plot (South-West)
+	makePart({
+		Name = "HousingPlotBase",
+		Size = Vector3.new(20, 0.8, 18),
+		CFrame = CFrame.new(-24, 0.4, 58),
+		Color = Color3.fromRGB(132, 116, 98),
+		Material = Enum.Material.Slate,
+		DetailTier = 1,
+		Parent = root,
+	})
+	local hearth = makePart({
+		Name = "HousingHearth",
+		Size = Vector3.new(3.0, 1.6, 3.0),
+		CFrame = CFrame.new(-24, 1.6, 58),
+		Color = Color3.fromRGB(255, 162, 72),
+		Material = Enum.Material.Neon,
+		DetailTier = 1,
+		Parent = root,
+	})
+	WorldArtHelper.AddLight(hearth, Color3.fromRGB(255, 175, 92), 22, 1.5)
+	attachPrompt(hearth, "Manage Sanctuary", "Player Sanctuary Plot [H]", {
+		InteractKind = "OpenHousing",
+	})
+
 	local npcTorso = makePart({
 		Name = "MasterKaelen_TEMP_GREYBOX",
 		Size = Vector3.new(2.2, 4.4, 1.3),
@@ -264,7 +352,6 @@ function WorldZones.BuildShrineAndSanctum(root: Folder)
 	local makePart = WorldArtHelper.MakePart
 	local attachPrompt = WorldArtHelper.AttachPrompt
 
-	-- Shrine Plaza
 	makePart({
 		Name = "ShrinePlaza",
 		Size = Vector3.new(58, 1.2, 58),
@@ -274,7 +361,7 @@ function WorldZones.BuildShrineAndSanctum(root: Folder)
 		DetailTier = 1,
 		Parent = root,
 	})
-	makePart({
+	local runeRing = makePart({
 		Name = "ShrineRuneRing",
 		Size = Vector3.new(0.25, 16, 16),
 		CFrame = CFrame.new(0, 1.05, -24) * CFrame.Angles(0, 0, math.rad(90)),
@@ -285,6 +372,7 @@ function WorldZones.BuildShrineAndSanctum(root: Folder)
 		DetailTier = 1,
 		Parent = root,
 	})
+	runeRing:SetAttribute("AnimatedSpin", true)
 
 	for _, xOffset in { -14, 14 } do
 		WorldArtHelper.BuildRuinPillar(root, Vector3.new(xOffset, 1, -46), 14, 1)
@@ -316,7 +404,7 @@ function WorldZones.BuildShrineAndSanctum(root: Folder)
 
 	buildTerritoryBanner(root, Vector3.new(22, 1, -40), "ShrineBastion", "Shrine Bastion")
 
-	-- Sanctum Portal
+	-- Shattered Sanctum Portal
 	local enterPortal = makePart({
 		Name = "SanctumEnterPortal",
 		Size = Vector3.new(8.5, 13, 1.8),
@@ -335,6 +423,23 @@ function WorldZones.BuildShrineAndSanctum(root: Folder)
 		ArrivalMessage = "Entered Shattered Sanctum — Challenge the Archon of Ash!",
 	})
 
+	-- Abyssal Spire Endless Tower Portal (West of Obelisk)
+	local spirePortal = makePart({
+		Name = "AbyssalSpirePortal",
+		Size = Vector3.new(7.5, 12, 1.8),
+		CFrame = CFrame.new(-34, 6.5, -62),
+		Color = Color3.fromRGB(255, 165, 68),
+		Material = Enum.Material.Neon,
+		Transparency = 0.25,
+		CanCollide = false,
+		DetailTier = 1,
+		Parent = root,
+	})
+	WorldArtHelper.AddLight(spirePortal, Color3.fromRGB(255, 165, 68), 26, 1.5)
+	attachPrompt(spirePortal, "Enter Spire", "Abyssal Spire (Endless Trial)", {
+		InteractKind = "OpenSpire",
+	})
+
 	-- Elevated Shattered Sanctum Boss Arena (Y = 80, Z = -210)
 	makePart({
 		Name = "SanctumArenaFloor",
@@ -351,7 +456,6 @@ function WorldZones.BuildShrineAndSanctum(root: Folder)
 		local pz = -210 + math.sin(ang) * 40
 		WorldArtHelper.BuildRuinPillar(root, Vector3.new(px, 82, pz), 16, 2)
 	end
-
 	local exitPortal = makePart({
 		Name = "SanctumExitPortal",
 		Size = Vector3.new(6.5, 11, 1.8),
@@ -368,13 +472,40 @@ function WorldZones.BuildShrineAndSanctum(root: Folder)
 		Destination = Vector3.new(0, 4, 34),
 		ArrivalMessage = "Returned to Verdant Outpost.",
 	})
+
+	-- Abyssal Spire Arena (Y = 140, Z = -210)
+	makePart({
+		Name = "SpireArenaFloor",
+		Size = Vector3.new(84, 4, 84),
+		CFrame = CFrame.new(0, 140, -210),
+		Color = Color3.fromRGB(48, 44, 62),
+		Material = Enum.Material.Slate,
+		DetailTier = 1,
+		Parent = root,
+	})
+	local spireExit = makePart({
+		Name = "SpireExitPortal",
+		Size = Vector3.new(6, 10, 1.8),
+		CFrame = CFrame.new(0, 147, -174),
+		Color = Color3.fromRGB(255, 180, 75),
+		Material = Enum.Material.Neon,
+		Transparency = 0.25,
+		CanCollide = false,
+		DetailTier = 1,
+		Parent = root,
+	})
+	attachPrompt(spireExit, "Exit Spire", "Return to Verdant Outpost", {
+		InteractKind = "SanctumPortal",
+		Destination = Vector3.new(0, 4, 34),
+		ArrivalMessage = "Exited Abyssal Spire.",
+	})
 end
 
 function WorldZones.BuildFrostEmberAndColosseum(root: Folder)
 	local makePart = WorldArtHelper.MakePart
 	local attachPrompt = WorldArtHelper.AttachPrompt
 
-	-- REGION 2: Frostfang Ridge (East, X = +165)
+	-- Frostfang Ridge (East)
 	makePart({
 		Name = "FrostBridge",
 		Size = Vector3.new(44, 1.5, 14),
@@ -402,7 +533,6 @@ function WorldZones.BuildFrostEmberAndColosseum(root: Folder)
 	)
 	buildTerritoryBanner(root, Vector3.new(186, 0, 8), "FrostfangWatch", "Frostfang Watch")
 
-	-- Chrono Titan World Boss Bluff (North Frostfang)
 	makePart({
 		Name = "ChronoAltar",
 		Size = Vector3.new(40, 1.2, 40),
@@ -416,7 +546,7 @@ function WorldZones.BuildFrostEmberAndColosseum(root: Folder)
 		WorldArtHelper.BuildRuinPillar(root, Vector3.new(210 + ox, 1, -80), 12, 2)
 	end
 
-	-- REGION 3: Emberpeak Caldera (West, X = -165)
+	-- Emberpeak Caldera (West)
 	makePart({
 		Name = "EmberBridge",
 		Size = Vector3.new(44, 1.5, 14),
@@ -467,7 +597,7 @@ function WorldZones.BuildFrostEmberAndColosseum(root: Folder)
 		Color3.fromRGB(255, 128, 58)
 	)
 
-	-- Opt-In PvP Duel Colosseum (South-East Outpost)
+	-- Opt-In PvP Duel Colosseum
 	makePart({
 		Name = "ColosseumFloor",
 		Size = Vector3.new(54, 1.2, 54),

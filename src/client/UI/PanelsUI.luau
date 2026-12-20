@@ -12,6 +12,7 @@ local QuestDefs = require(Shared.Definitions.QuestDefs)
 local RaceDefs = require(Shared.Definitions.RaceDefs)
 local RecipeDefs = require(Shared.Definitions.RecipeDefs)
 local Remotes = require(Shared.Net.Remotes)
+local TitleDefs = require(Shared.Definitions.TitleDefs)
 
 local ProfileClientState = require(script.Parent.Parent.Controllers.ProfileClientState)
 local SocialPanelsUI = require(script.Parent.SocialPanelsUI)
@@ -30,6 +31,8 @@ type PanelKind =
 	| "Guild"
 	| "Trade"
 	| "Waystones"
+	| "Housing"
+	| "Spire"
 
 local PanelsUI = {}
 
@@ -144,7 +147,7 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 	end
 
 	local panel = Instance.new("Frame")
-	panel.Size = UDim2.fromOffset(480, 360)
+	panel.Size = UDim2.fromOffset(490, 370)
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.48)
 	panel.BackgroundColor3 = Color3.fromRGB(14, 18, 26)
@@ -318,7 +321,7 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 				)
 			end
 		elseif activePanel == "Classes" then
-			titleBar.Text = "Classes & Race Evolution [K]"
+			titleBar.Text = "Classes, Evolution & Titles [K]"
 			local order = 1
 			if profile then
 				local race = RaceDefs.ById[profile.RaceId]
@@ -366,6 +369,26 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 					nil,
 					nil,
 					cls.AccentColor
+				)
+				order += 1
+			end
+			for _, t in TitleDefs.List do
+				local unlocked = profile and profile.UnlockedTitles[t.Id] == true
+				local eq = profile and profile.EquippedTitle == t.Id
+				UIStyle.AddRow(
+					scroll,
+					order,
+					"Title: [" .. t.Name .. "]",
+					t.RequirementText,
+					if eq then "Equipped" elseif unlocked then "Equip" else nil,
+					if unlocked and not eq
+						then function()
+							remotes.EquipTitle:FireServer(t.Id)
+						end
+						else nil,
+					nil,
+					nil,
+					t.Color
 				)
 				order += 1
 			end
@@ -441,6 +464,12 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 		elseif activePanel == "Waystones" then
 			titleBar.Text = "Waystone Fast Travel [T]"
 			SocialPanelsUI.RenderWaystones(scroll, remotes, closePanel)
+		elseif activePanel == "Housing" then
+			titleBar.Text = "Player Sanctuary Plot [H]"
+			SocialPanelsUI.RenderHousing(scroll, remotes)
+		elseif activePanel == "Spire" then
+			titleBar.Text = "Abyssal Spire Trial"
+			SocialPanelsUI.RenderSpire(scroll, remotes, closePanel)
 		end
 	end
 
@@ -452,7 +481,7 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 	closeBtn.Activated:Connect(closePanel)
 
 	local rail = Instance.new("Frame")
-	rail.Size = UDim2.fromOffset(396, 100)
+	rail.Size = UDim2.fromOffset(396, 134)
 	rail.AnchorPoint = Vector2.new(1, 0)
 	rail.Position = UDim2.new(1, -16, 0, 58)
 	rail.BackgroundTransparency = 1
@@ -476,6 +505,7 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 		{ Kind = "Guild", Label = "Guild [G]", Key = Enum.KeyCode.G },
 		{ Kind = "Trade", Label = "Trade [Y]", Key = Enum.KeyCode.Y },
 		{ Kind = "Waystones", Label = "Travel [T]", Key = Enum.KeyCode.T },
+		{ Kind = "Housing", Label = "House [H]", Key = Enum.KeyCode.H },
 	}
 
 	for _, entry in buttons do
@@ -532,23 +562,18 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 		end
 	end)
 	ProfileClientState.OnToast(function(msg: string)
-		if msg == "OPEN_FORGE" then
-			activePanel = "Forge"
-			render()
-		elseif msg == "OPEN_ALCHEMY" then
-			activePanel = "Alchemy"
-			render()
-		elseif msg == "OPEN_ENCHANT" then
-			activePanel = "Enchant"
-			render()
-		elseif msg == "OPEN_SHOP" then
-			activePanel = "Shop"
-			render()
-		elseif msg == "OPEN_GUILD" then
-			activePanel = "Guild"
-			render()
-		elseif msg == "OPEN_WAYSTONES" then
-			activePanel = "Waystones"
+		local map: { [string]: PanelKind } = {
+			OPEN_FORGE = "Forge",
+			OPEN_ALCHEMY = "Alchemy",
+			OPEN_ENCHANT = "Enchant",
+			OPEN_SHOP = "Shop",
+			OPEN_GUILD = "Guild",
+			OPEN_WAYSTONES = "Waystones",
+			OPEN_HOUSING = "Housing",
+			OPEN_SPIRE = "Spire",
+		}
+		if map[msg] then
+			activePanel = map[msg]
 			render()
 		else
 			showToast(msg)

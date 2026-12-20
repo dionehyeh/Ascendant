@@ -13,6 +13,7 @@ local QuestDefs = require(Shared.Definitions.QuestDefs)
 local RaceDefs = require(Shared.Definitions.RaceDefs)
 local RecipeDefs = require(Shared.Definitions.RecipeDefs)
 local Remotes = require(Shared.Net.Remotes)
+local TitleDefs = require(Shared.Definitions.TitleDefs)
 
 local PartyGuildService = require(script.Parent.PartyGuildService)
 local ProfileStoreService = require(script.Parent.Parent.Persistence.ProfileStoreService)
@@ -31,6 +32,63 @@ local remotesRef: RemotesTable
 
 local function notify(player: Player, text: string)
 	remotesRef.NotifyToast:FireClient(player, text)
+end
+
+local function updateOverheadCrest(player: Player, character: Model)
+	local head = character:FindFirstChild("Head")
+	local profile = ProfileStoreService.Get(player)
+	if not head or not profile then
+		return
+	end
+	local existing = head:FindFirstChild("AscendantCrest")
+	if existing then
+		existing:Destroy()
+	end
+
+	local titleSpec = TitleDefs.ById[profile.EquippedTitle] or TitleDefs.List[1]
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "AscendantCrest"
+	gui.Size = UDim2.fromOffset(220, 40)
+	gui.StudsOffset = Vector3.new(0, 2.6, 0)
+	gui.MaxDistance = 75
+	gui.Parent = head
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.TextColor3 = titleSpec.Color
+	label.TextStrokeTransparency = 0.2
+	label.Text = string.format("[%s]\n%s · Lv.%d", titleSpec.Name, player.Name, profile.Level)
+	label.Parent = gui
+end
+
+local function attachClassMantle(character: Model, profile: any)
+	local existing = character:FindFirstChild("ClassMantle_TEMP_GREYBOX")
+	if existing then
+		existing:Destroy()
+	end
+	local torso = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+	if not torso or not torso:IsA("BasePart") then
+		return
+	end
+	local cls = ClassDefs.ById[profile.ActiveClassId] or ClassDefs.List[1]
+	local scarf = Instance.new("Part")
+	scarf.Name = "ClassMantle_TEMP_GREYBOX"
+	scarf.Size = Vector3.new(1.9, 2.4, 0.25)
+	scarf.Color = cls.AccentColor
+	scarf.Material = if profile.RaceEvolved then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	scarf.Transparency = if profile.RaceEvolved then 0.15 else 0
+	scarf.CanCollide = false
+	scarf.Massless = true
+	scarf.CFrame = torso.CFrame * CFrame.new(0, -0.35, 0.72) * CFrame.Angles(math.rad(12), 0, 0)
+	scarf.Parent = character
+
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = torso
+	weld.Part1 = scarf
+	weld.Parent = scarf
 end
 
 local function applyPlayerStats(player: Player, character: Model)
@@ -58,6 +116,9 @@ local function applyPlayerStats(player: Player, character: Model)
 		hum.Health = math.min(hum.Health, maxHp)
 		hum.WalkSpeed = CombatTuning.Movement.BaseWalkSpeed + speedBonus
 	end
+
+	attachClassMantle(character, profile)
+	updateOverheadCrest(player, character)
 end
 
 local function attachWeaponVisual(character: Model, itemId: string, enchantId: string?)
@@ -101,21 +162,21 @@ local function attachWeaponVisual(character: Model, itemId: string, enchantId: s
 		else (item.BladeColor or Color3.fromRGB(200, 208, 220))
 	local blade = Instance.new("Part")
 	blade.Name = "Blade"
-	blade.Size = Vector3.new(0.28, 4.0, 0.1)
+	blade.Size = Vector3.new(0.28, 4.2, 0.1)
 	blade.Color = bladeColor
 	blade.Material = if enchant
 		then Enum.Material.Neon
 		else (item.BladeMaterial or Enum.Material.Metal)
 	blade.CanCollide = false
 	blade.Massless = true
-	blade.CFrame = handle.CFrame * CFrame.new(0, 2.55, 0)
+	blade.CFrame = handle.CFrame * CFrame.new(0, 2.65, 0)
 	blade.Parent = sword
 
 	local baseAtt = Instance.new("Attachment")
-	baseAtt.Position = Vector3.new(0, -1.6, 0)
+	baseAtt.Position = Vector3.new(0, -1.7, 0)
 	baseAtt.Parent = blade
 	local tipAtt = Instance.new("Attachment")
-	tipAtt.Position = Vector3.new(0, 1.9, 0)
+	tipAtt.Position = Vector3.new(0, 2.0, 0)
 	tipAtt.Parent = blade
 
 	local trail = Instance.new("Trail")
@@ -123,9 +184,9 @@ local function attachWeaponVisual(character: Model, itemId: string, enchantId: s
 	trail.Attachment0 = baseAtt
 	trail.Attachment1 = tipAtt
 	trail.Color = ColorSequence.new(bladeColor)
-	trail.Lifetime = 0.22
+	trail.Lifetime = 0.24
 	trail.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.12),
+		NumberSequenceKeypoint.new(0, 0.08),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	trail.Enabled = false
@@ -140,6 +201,38 @@ local function attachWeaponVisual(character: Model, itemId: string, enchantId: s
 
 	sword.PrimaryPart = handle
 	sword.Parent = character
+end
+
+local function updateHousingVisual(tier: number)
+	local outpost = Workspace:FindFirstChild("VerdantOutpost")
+	if not outpost then
+		return
+	end
+	local existing = outpost:FindFirstChild("PlayerSanctuaryStructure")
+	if existing then
+		existing:Destroy()
+	end
+	if tier < 2 then
+		return
+	end
+
+	local model = Instance.new("Model")
+	model.Name = "PlayerSanctuaryStructure"
+	local walls = Instance.new("Part")
+	walls.Size = Vector3.new(14, 7, 12)
+	walls.CFrame = CFrame.new(-24, 4.3, 62)
+	walls.Anchored = true
+	walls.Color = if tier >= 3 then Color3.fromRGB(215, 232, 250) else Color3.fromRGB(224, 210, 186)
+	walls.Parent = model
+
+	local roof = Instance.new("Part")
+	roof.Size = Vector3.new(16, 2.6, 14)
+	roof.CFrame = CFrame.new(-24, 9.2, 62)
+	roof.Anchored = true
+	roof.Color = if tier >= 3 then Color3.fromRGB(92, 195, 245) else Color3.fromRGB(168, 92, 54)
+	roof.Material = if tier >= 3 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	roof.Parent = model
+	model.Parent = outpost
 end
 
 local function advanceQuest(player: Player, targetType: string, targetId: string, amount: number)
@@ -175,6 +268,17 @@ local function advanceQuest(player: Player, targetType: string, targetId: string
 	end
 end
 
+function ProgressionService.UnlockTitle(player: Player, titleId: string)
+	local profile = ProfileStoreService.Get(player)
+	local spec = TitleDefs.ById[titleId]
+	if not profile or not spec or profile.UnlockedTitles[titleId] then
+		return
+	end
+	profile.UnlockedTitles[titleId] = true
+	notify(player, "TITLE UNLOCKED: [" .. spec.Name .. "]!")
+	ProfileStoreService.Sync(player)
+end
+
 local function unlockClass(player: Player, classId: string, reason: string)
 	local profile = ProfileStoreService.Get(player)
 	local classSpec = ClassDefs.ById[classId]
@@ -186,6 +290,21 @@ local function unlockClass(player: Player, classId: string, reason: string)
 		player,
 		string.format("CLASS DISCOVERED: %s (%s) — %s!", classSpec.Name, classSpec.Rarity, reason)
 	)
+	if classId == "AstralSovereign" and profile.RaceEvolved then
+		ProgressionService.UnlockTitle(player, "SovereignAscendant")
+	end
+	ProfileStoreService.Sync(player)
+end
+
+function ProgressionService.RecordParry(player: Player)
+	local profile = ProfileStoreService.Get(player)
+	if not profile then
+		return
+	end
+	profile.ParryCount += 1
+	if profile.ParryCount >= 3 then
+		ProgressionService.UnlockTitle(player, "ParryAdept")
+	end
 	ProfileStoreService.Sync(player)
 end
 
@@ -272,6 +391,7 @@ function ProgressionService.RecordEnemyDefeat(
 				unlockClass(player, "Shadowstalker", "Defeated a Ruin Stalker")
 			elseif enemyId == "Archon" or enemyId == "ChronoTitan" then
 				unlockClass(player, "AstralSovereign", "Vanquished a Sanctum/World Boss")
+				ProgressionService.UnlockTitle(player, "SanctumConqueror")
 			end
 			advanceQuest(player, "Defeat", enemyId, 1)
 			ProgressionService.GrantXP(player, rewardXP)
@@ -346,7 +466,7 @@ function ProgressionService.BindWorldInteractables(outpost: Folder)
 				elseif kind == "NpcSmith" then
 					notify(
 						player,
-						'Master Kaelen: "Hold [Z] to Parry slams, press [X] for Heavy Break, [T] for Waystones!"'
+						'Master Kaelen: "Hold [Z] to Parry, [X] Heavy Break, [U] Toggle Companion Wisp!"'
 					)
 				elseif kind == "NpcMerchant" then
 					remotesRef.NotifyToast:FireClient(player, "OPEN_SHOP")
@@ -358,6 +478,10 @@ function ProgressionService.BindWorldInteractables(outpost: Folder)
 					remotesRef.NotifyToast:FireClient(player, "OPEN_ENCHANT")
 				elseif kind == "OpenGuild" then
 					remotesRef.NotifyToast:FireClient(player, "OPEN_GUILD")
+				elseif kind == "OpenHousing" then
+					remotesRef.NotifyToast:FireClient(player, "OPEN_HOUSING")
+				elseif kind == "OpenSpire" then
+					remotesRef.NotifyToast:FireClient(player, "OPEN_SPIRE")
 				elseif kind == "SanctumPortal" then
 					local dest = desc:GetAttribute("Destination") :: Vector3?
 					local char = player.Character
@@ -400,6 +524,7 @@ function ProgressionService.Init(remotes: RemotesTable)
 
 	Players.PlayerAdded:Connect(function(player: Player)
 		local profile = ProfileStoreService.Load(player)
+		updateHousingVisual(profile.HousingTier)
 		player.CharacterAdded:Connect(function(character: Model)
 			task.wait(0.1)
 			character:SetAttribute("Mana", CombatTuning.Mana.MaxMana)
@@ -415,6 +540,7 @@ function ProgressionService.Init(remotes: RemotesTable)
 
 	for _, player in Players:GetPlayers() do
 		local profile = ProfileStoreService.Load(player)
+		updateHousingVisual(profile.HousingTier)
 		if player.Character then
 			player.Character:SetAttribute("Mana", CombatTuning.Mana.MaxMana)
 			applyPlayerStats(player, player.Character)
@@ -465,6 +591,9 @@ function ProgressionService.Init(remotes: RemotesTable)
 		if player.Character then
 			applyPlayerStats(player, player.Character)
 		end
+		if profile.UnlockedClasses.AstralSovereign then
+			ProgressionService.UnlockTitle(player, "SovereignAscendant")
+		end
 		notify(player, "EVOLVED into " .. race.EvolvedName .. " (" .. race.EvolvedBonusText .. ")!")
 		ProfileStoreService.Sync(player)
 	end)
@@ -479,7 +608,64 @@ function ProgressionService.Init(remotes: RemotesTable)
 			return
 		end
 		profile.ActiveClassId = classId
+		if player.Character then
+			applyPlayerStats(player, player.Character)
+		end
 		notify(player, "Switched Combat Path: " .. spec.Name)
+		ProfileStoreService.Sync(player)
+	end)
+
+	remotes.EquipTitle.OnServerEvent:Connect(function(player: Player, titleId: unknown)
+		if typeof(titleId) ~= "string" then
+			return
+		end
+		local profile = ProfileStoreService.Get(player)
+		local spec = TitleDefs.ById[titleId]
+		if not profile or not spec or not profile.UnlockedTitles[titleId] then
+			return
+		end
+		profile.EquippedTitle = titleId
+		if player.Character then
+			updateOverheadCrest(player, player.Character)
+		end
+		notify(player, "Equipped Title: [" .. spec.Name .. "]")
+		ProfileStoreService.Sync(player)
+	end)
+
+	remotes.ToggleCompanion.OnServerEvent:Connect(function(player: Player)
+		local profile = ProfileStoreService.Get(player)
+		if not profile then
+			return
+		end
+		profile.CompanionActive = not profile.CompanionActive
+		notify(
+			player,
+			if profile.CompanionActive then "Astral Wisp Summoned" else "Astral Wisp Dismissed"
+		)
+		ProfileStoreService.Sync(player)
+	end)
+
+	remotes.HousingAction.OnServerEvent:Connect(function(player: Player, action: unknown)
+		local profile = ProfileStoreService.Get(player)
+		if not profile or action ~= "Upgrade" then
+			return
+		end
+		if profile.HousingTier >= 3 then
+			notify(player, "Sanctuary already at Tier 3 (Astral Manor)!")
+			return
+		end
+		local nextTier = profile.HousingTier + 1
+		local costAurels = nextTier * 65
+		local costOre = nextTier * 2
+		if profile.Aurels < costAurels or (profile.Inventory.IronOre or 0) < costOre then
+			notify(player, string.format("Needs %d Aurels & %d Iron Ore", costAurels, costOre))
+			return
+		end
+		profile.Aurels -= costAurels
+		profile.Inventory.IronOre -= costOre
+		profile.HousingTier = nextTier
+		updateHousingVisual(nextTier)
+		notify(player, "Sanctuary Upgraded to Tier " .. tostring(nextTier) .. "!")
 		ProfileStoreService.Sync(player)
 	end)
 
@@ -536,6 +722,9 @@ function ProgressionService.Init(remotes: RemotesTable)
 				profile.SmithingXP -= CombatTuning.Progression.ProfessionXpPerLevel
 				profile.SmithingLevel += 1
 				notify(player, "Smithing Level " .. tostring(profile.SmithingLevel) .. "!")
+				if profile.SmithingLevel >= 3 then
+					ProgressionService.UnlockTitle(player, "MasterArtisan")
+				end
 			end
 		end
 

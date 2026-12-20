@@ -14,6 +14,7 @@ local CameraController = require(script.Parent.CameraController)
 local GraphicsController = require(script.Parent.GraphicsController)
 local MovementController = require(script.Parent.MovementController)
 local ProceduralAnimController = require(script.Parent.ProceduralAnimController)
+local VfxDirector = require(script.Parent.VfxDirector)
 
 type RemotesTable = Remotes.RemotesTable
 
@@ -25,7 +26,7 @@ local lastAttackAt = 0
 local nextAttackAt = 0
 local nextHeavyAt = 0
 
-local SLASH_ANGLES_DEG = { 24, -26, 0, 0 }
+local SLASH_ANGLES_DEG = { 32, -8, 90, 90 }
 
 local function spawnSlashArc(origin: Vector3, dir: Vector3, stepIndex: number)
 	local isHeavy = stepIndex == 4
@@ -35,32 +36,21 @@ local function spawnSlashArc(origin: Vector3, dir: Vector3, stepIndex: number)
 	local range = if isHeavy
 		then CombatTuning.Combat.HeavyRange
 		else CombatTuning.Combat.LightCombo[stepIndex].RangeStuds
-	local roll = math.rad(SLASH_ANGLES_DEG[stepIndex] or 0)
-
-	local arc = Instance.new("Part")
-	arc.Name = "SwordSlashArc"
-	arc.Size = Vector3.new(width, if isHeavy then 0.8 else 0.45, range * 0.65)
-	arc.CFrame = CFrame.lookAt(origin + dir * (range * 0.45), origin + dir * 20)
-		* CFrame.Angles(0, 0, roll)
-	arc.Anchored = true
-	arc.CanCollide = false
-	arc.Material = Enum.Material.Neon
-	arc.Color = if isHeavy
+	local roll = SLASH_ANGLES_DEG[stepIndex] or 0
+	local color = if isHeavy
 		then Color3.fromRGB(255, 210, 88)
-		elseif stepIndex == 3 then Color3.fromRGB(120, 235, 255)
-		else Color3.fromRGB(235, 245, 255)
-	arc.Transparency = 0.15
-	arc.Parent = Workspace
+		elseif stepIndex >= 2 then Color3.fromRGB(88, 228, 255)
+		else Color3.fromRGB(165, 235, 255)
 
-	TweenService:Create(
-		arc,
-		TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Size = arc.Size + Vector3.new(1.8, 0, 1.4), Transparency = 1 }
-	):Play()
-
-	task.delay(0.18, function()
-		arc:Destroy()
-	end)
+	VfxDirector.SpawnLayeredSlash(origin, dir, width, range, roll, color)
+	if isHeavy or stepIndex == 3 then
+		VfxDirector.SpawnShockwaveRing(
+			origin + dir * 3 - Vector3.new(0, 2.2, 0),
+			color,
+			width * 1.9,
+			0.28
+		)
+	end
 end
 
 local function spawnCallout(pos: Vector3, text: string, color: Color3, punch: number)
@@ -246,6 +236,7 @@ function CombatController.TriggerHeavyAttack(): boolean
 	local aimDir = CameraController.GetFlatAimDirection(root.Position)
 	root.CFrame = CFrame.lookAt(root.Position, root.Position + aimDir)
 	MovementController.ApplyPlaneImpulse(aimDir, 34, 0.16)
+	VfxDirector.SpawnAfterimages(character, Color3.fromRGB(255, 215, 95), 2, 0.05)
 	remotesRef.HeavyAttack:FireServer(aimDir)
 	return true
 end
@@ -274,6 +265,7 @@ function CombatController.Init(remotes: RemotesTable)
 	remotes.HitFeedback.OnClientEvent:Connect(function(pos: Vector3, damage: number, tag: string)
 		if tag == "Counter" then
 			CameraController.AddFovPulse(5)
+			VfxDirector.SpawnShockwaveRing(pos, Color3.fromRGB(90, 240, 255), 14, 0.3)
 			spawnCallout(
 				pos,
 				string.format("COUNTER! -%d", damage),
@@ -281,8 +273,9 @@ function CombatController.Init(remotes: RemotesTable)
 				0.75
 			)
 		elseif tag == "Parried" then
-			CameraController.AddFovPulse(6)
-			spawnCallout(pos, "PERFECT PARRY!", Color3.fromRGB(255, 224, 96), 0.65)
+			CameraController.AddFovPulse(7)
+			VfxDirector.SpawnShockwaveRing(pos, Color3.fromRGB(255, 224, 96), 16, 0.32)
+			spawnCallout(pos, "PERFECT PARRY!", Color3.fromRGB(255, 224, 96), 0.7)
 		elseif tag == "Guarded" then
 			spawnCallout(
 				pos,

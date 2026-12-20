@@ -100,9 +100,8 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 
 	PanelsUI.Init(screen, remotes)
 
-	-- Top-left Character Crest + Zone + Active Quest Tracker
 	local badge = Instance.new("Frame")
-	badge.Size = UDim2.fromOffset(345, 98)
+	badge.Size = UDim2.fromOffset(355, 102)
 	badge.Position = UDim2.fromOffset(16, 16)
 	badge.BackgroundColor3 = Color3.fromRGB(16, 20, 28)
 	badge.Parent = screen
@@ -129,7 +128,7 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 	zoneLabel.Parent = badge
 
 	local questLabel = Instance.new("TextLabel")
-	questLabel.Size = UDim2.new(1, -16, 0, 46)
+	questLabel.Size = UDim2.new(1, -16, 0, 48)
 	questLabel.Position = UDim2.fromOffset(8, 48)
 	questLabel.BackgroundTransparency = 1
 	questLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -140,7 +139,18 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 	questLabel.TextColor3 = Color3.fromRGB(220, 232, 244)
 	questLabel.Parent = badge
 
-	-- Top-center Target/Boss Bar
+	local eventBanner = Instance.new("TextLabel")
+	eventBanner.Size = UDim2.fromOffset(380, 24)
+	eventBanner.AnchorPoint = Vector2.new(0.5, 0)
+	eventBanner.Position = UDim2.new(0.5, 0, 0, 86)
+	eventBanner.BackgroundColor3 = Color3.fromRGB(58, 28, 76)
+	eventBanner.Font = Enum.Font.GothamBold
+	eventBanner.TextSize = 11
+	eventBanner.TextColor3 = Color3.fromRGB(235, 195, 255)
+	eventBanner.Visible = false
+	eventBanner.Parent = screen
+	UIStyle.StylePanel(eventBanner, 6, Color3.fromRGB(205, 125, 255))
+
 	local enemyBg, enemyFill, enemyLabel = createBar(
 		screen,
 		UDim2.new(0.5, -175, 0, 16),
@@ -149,7 +159,6 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 	)
 	enemyBg.Visible = false
 
-	-- Bottom-left Bars
 	local _, xpFill, xpLabel = createBar(
 		screen,
 		UDim2.new(0, 16, 1, -116),
@@ -175,7 +184,6 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 		Color3.fromRGB(120, 235, 220)
 	)
 
-	-- Top-right Quality + FPS
 	local qualityButton = Instance.new("TextButton")
 	qualityButton.Size = UDim2.fromOffset(186, 34)
 	qualityButton.AnchorPoint = Vector2.new(1, 0)
@@ -209,9 +217,8 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 		end
 	end)
 
-	-- Bottom-center Action Bar
 	local actionBar = Instance.new("Frame")
-	actionBar.Size = UDim2.fromOffset(748, 58)
+	actionBar.Size = UDim2.fromOffset(796, 58)
 	actionBar.AnchorPoint = Vector2.new(0.5, 1)
 	actionBar.Position = UDim2.new(0.5, 0, 1, -16)
 	actionBar.BackgroundColor3 = Color3.fromRGB(16, 20, 28)
@@ -245,40 +252,43 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 		return btn
 	end
 
-	local lockBtn = makeActionBtn(56, Color3.fromRGB(34, 42, 56), "Lock\n[F]", function()
+	local lockBtn = makeActionBtn(54, Color3.fromRGB(34, 42, 56), "Lock\n[F]", function()
 		CameraController.ToggleLock()
 	end)
-	local heavyBtn = makeActionBtn(64, Color3.fromRGB(72, 56, 36), "Break\n[X]", function()
+	local heavyBtn = makeActionBtn(62, Color3.fromRGB(72, 56, 36), "Break\n[X]", function()
 		CombatController.TriggerHeavyAttack()
 	end)
-	makeActionBtn(56, Color3.fromRGB(48, 58, 78), "Parry\n[Z]", function()
+	makeActionBtn(54, Color3.fromRGB(48, 58, 78), "Parry\n[Z]", function()
 		remotes.GuardState:FireServer(true)
 		task.delay(0.32, function()
 			remotes.GuardState:FireServer(false)
 		end)
 	end)
-	local qBtn = makeActionBtn(100, Color3.fromRGB(28, 72, 98), "Skill [Q]", function()
+	local qBtn = makeActionBtn(98, Color3.fromRGB(28, 72, 98), "Skill [Q]", function()
 		AbilityController.TriggerSlot("Q")
 	end)
-	local rBtn = makeActionBtn(100, Color3.fromRGB(38, 66, 98), "Skill [R]", function()
+	local rBtn = makeActionBtn(98, Color3.fromRGB(38, 66, 98), "Skill [R]", function()
 		AbilityController.TriggerSlot("R")
 	end)
-	local vBtn = makeActionBtn(92, Color3.fromRGB(86, 46, 118), "Ult [V]", function()
+	local vBtn = makeActionBtn(90, Color3.fromRGB(86, 46, 118), "Ult [V]", function()
 		AbilityController.TriggerSlot("V")
 	end)
 	vBtn.Visible = false
-	local hpPotBtn = makeActionBtn(52, Color3.fromRGB(40, 88, 62), "HP [1]", function()
+	local wispBtn = makeActionBtn(54, Color3.fromRGB(42, 58, 86), "Wisp\n[U]", function()
+		remotes.ToggleCompanion:FireServer()
+	end)
+	local hpPotBtn = makeActionBtn(50, Color3.fromRGB(40, 88, 62), "HP [1]", function()
 		remotes.UseItem:FireServer("VitalityElixir")
 	end)
-	local mpPotBtn = makeActionBtn(52, Color3.fromRGB(36, 74, 108), "MP [2]", function()
+	local mpPotBtn = makeActionBtn(50, Color3.fromRGB(36, 74, 108), "MP [2]", function()
 		remotes.UseItem:FireServer("AetherDraught")
 	end)
-	local furyPotBtn = makeActionBtn(52, Color3.fromRGB(102, 58, 36), "Fury [3]", function()
+	local furyPotBtn = makeActionBtn(50, Color3.fromRGB(102, 58, 36), "Fury [3]", function()
 		remotes.UseItem:FireServer("FuryTonic")
 	end)
 
 	local infoCard = Instance.new("Frame")
-	infoCard.Size = UDim2.fromOffset(400, 190)
+	infoCard.Size = UDim2.fromOffset(410, 195)
 	infoCard.AnchorPoint = Vector2.new(0.5, 1)
 	infoCard.Position = UDim2.new(0.5, 0, 1, -84)
 	infoCard.BackgroundColor3 = Color3.fromRGB(14, 18, 26)
@@ -298,7 +308,7 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 	infoText.TextColor3 = Color3.fromRGB(220, 232, 245)
 	infoText.Parent = infoCard
 
-	makeActionBtn(32, Color3.fromRGB(34, 42, 56), "?", function()
+	makeActionBtn(30, Color3.fromRGB(34, 42, 56), "?", function()
 		infoCard.Visible = not infoCard.Visible
 	end)
 
@@ -349,6 +359,10 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 		local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
 		local playerPos = if root and root:IsA("BasePart") then root.Position else nil
 
+		local ev = ProfileClientState.GetWorldEvent()
+		eventBanner.Visible = ev ~= ""
+		eventBanner.Text = ev
+
 		local profile = ProfileClientState.GetProfile()
 		if profile then
 			local race = RaceDefs.ById[profile.RaceId]
@@ -373,7 +387,7 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 				else ""
 			zoneLabel.Text = ProfileClientState.GetZoneName(playerPos) .. pvpFlag
 
-			local nextQuestText = "All Trials Complete — Challenge Chrono Titan or Trade/Guild!"
+			local nextQuestText = "All Trials Complete — Challenge Abyssal Spire or Chrono Titan!"
 			for _, q in QuestDefs do
 				if not profile.CompletedQuests[q.Id] then
 					nextQuestText = string.format("Quest: %s\n%s", q.Title, q.ObjectiveText)
@@ -392,6 +406,9 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 				profile.SkillMasteryRank
 			)
 
+			wispBtn.BackgroundColor3 = if profile.CompanionActive
+				then Color3.fromRGB(45, 118, 152)
+				else Color3.fromRGB(34, 42, 56)
 			hpPotBtn.Text = string.format("HP [1]\nx%d", profile.Inventory.VitalityElixir or 0)
 			mpPotBtn.Text = string.format("MP [2]\nx%d", profile.Inventory.AetherDraught or 0)
 			furyPotBtn.Text = string.format("Fury[3]\nx%d", profile.Inventory.FuryTonic or 0)
@@ -442,7 +459,7 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 
 		if infoCard.Visible then
 			infoText.Text = string.format(
-				"[Z] Hold Guard / Tap at impact for PERFECT PARRY (extends EXPOSED!).\n[X] Heavy Breaker: 1.75x Counter on EXPOSED.\n\n[Q] %s (%d MP): %s\n[R] %s (%d MP): %s%s",
+				"[Z] Hold Guard / Tap at impact for PERFECT PARRY (extends EXPOSED!).\n[X] Heavy Breaker: 1.75x Counter on EXPOSED.\n[U] Toggle Astral Wisp Companion.\n\n[Q] %s (%d MP): %s\n[R] %s (%d MP): %s%s",
 				qSpec.DisplayName,
 				qSpec.ManaCost,
 				qSpec.Purpose,

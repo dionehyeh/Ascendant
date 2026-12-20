@@ -1,13 +1,12 @@
 # ascendant — plan
 
 ## Active plans
-- [x] Phases 0–4: Foundation, Visual Slice, Combat, Persistence, Gathering/Smithing, Party
-- [x] 10-Iteration Leap (Phases 5–8 Core): Multi-region world (Outpost, Shrine, Frostfang, Emberpeak, Sanctum, Duel Colosseum), Waystones [T], Heavy Breaker [X], Guard/Perfect Parry [Z], Burn/Frostbite/Ward/Fury statuses, 3 Races + Lv.4 Evolution, 5 Classes (9 skills), Weapons + Armor + Runic Enchanting [N], Atomic Player Trade [Y], Guilds/Factions/Territory Banners [G], Opt-In Duel PvP, Chrono Titan World Boss, Obsidian Glass UI
+- [x] Phases 0–8 Vertical Foundation: Multi-region canyon world + waterfall, NTE-style full-body Transform combat animations + afterimages + layered slash/shockwave VFX, 3 Races + Evolution, 5 Classes (9 skills), 3 Professions, Housing [H], Abyssal Spire Endless Trial, Companion Wisp [U], Periodic Aether Rift World Events, Titles, Guilds/Factions/Territory [G], Atomic Trade [Y], Schema v4
 - [ ] Playtest full build in Studio via Vinegar
 
 ## Next
-- [ ] Replace `_TEMP_GREYBOX` models with Creator Store Synty/R15 assets inside Studio
-- [ ] Phase 6: Real hardware FPS/memory/thermal profiling across Potato -> Ultra
+- [ ] Import curated Creator Store Synty/R15 assets inside Studio to replace `_TEMP_GREYBOX` geometry
+- [ ] Phase 6: Real hardware FPS/memory profiling across Potato -> Ultra
 
 ## Shipped
-- Complete playable Phase 0–8 RPG vertical foundation (`Ascendant.rbxl`).
+- Full playable Phase 0–8 RPG vertical foundation (`Ascendant.rbxl`).

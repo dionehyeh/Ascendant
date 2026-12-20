@@ -12,6 +12,7 @@ local ProgressionService = require(script.Parent.Services.ProgressionService)
 local WorldBuilderService = require(script.Parent.Services.WorldBuilderService)
 local CombatService = require(script.Parent.Services.CombatService)
 local EnemyService = require(script.Parent.Services.EnemyService)
+local SpireAndEventService = require(script.Parent.Services.SpireAndEventService)
 
 local remotes = Remotes.InitServer()
 ProfileStoreService.Init(remotes)
@@ -26,3 +27,5 @@ CombatService.Init(remotes)
 for _, entry in enemies do
 	EnemyService.StartEnemy(entry.Model, entry.Spec, remotes)
 end
+
+SpireAndEventService.Init(outpost, remotes)

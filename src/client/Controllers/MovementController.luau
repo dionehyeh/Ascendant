@@ -2,13 +2,14 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
-local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CombatTuning = require(Shared.Config.CombatTuning)
 local Remotes = require(Shared.Net.Remotes)
+
+local ProceduralAnimController = require(script.Parent.ProceduralAnimController)
+local VfxDirector = require(script.Parent.VfxDirector)
 
 type RemotesTable = Remotes.RemotesTable
 
@@ -21,31 +22,6 @@ local dashListeners: { () -> () } = {}
 local function bindCharacter(character: Model)
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	humanoid.WalkSpeed = CombatTuning.Movement.BaseWalkSpeed
-end
-
-local function spawnDodgeFlash(root: BasePart)
-	local ring = Instance.new("Part")
-	ring.Name = "DodgeIframeFlash"
-	ring.Shape = Enum.PartType.Cylinder
-	ring.Size = Vector3.new(0.2, 5, 5)
-	ring.CFrame = CFrame.new(root.Position - Vector3.new(0, 2.3, 0))
-		* CFrame.Angles(0, 0, math.rad(90))
-	ring.Anchored = true
-	ring.CanCollide = false
-	ring.Material = Enum.Material.Neon
-	ring.Color = Color3.fromRGB(165, 240, 255)
-	ring.Transparency = 0.25
-	ring.Parent = Workspace
-
-	TweenService:Create(
-		ring,
-		TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Size = Vector3.new(0.2, 8.5, 8.5), Transparency = 1 }
-	):Play()
-
-	task.delay(0.25, function()
-		ring:Destroy()
-	end)
 end
 
 function MovementController.ApplyPlaneImpulse(dir: Vector3, speed: number, duration: number)
@@ -95,7 +71,14 @@ function MovementController.TriggerDash(): boolean
 
 	remotesRef.DodgeIntent:FireServer()
 	MovementController.ApplyPlaneImpulse(flatDir, cfg.DashSpeed, cfg.DashDuration)
-	spawnDodgeFlash(root)
+	ProceduralAnimController.PlayDash(character, cfg.DashDuration)
+	VfxDirector.SpawnAfterimages(character, Color3.fromRGB(90, 225, 255), 3, 0.055)
+	VfxDirector.SpawnShockwaveRing(
+		root.Position - Vector3.new(0, 2.3, 0),
+		Color3.fromRGB(165, 240, 255),
+		9,
+		0.22
+	)
 
 	for _, cb in dashListeners do
 		cb()

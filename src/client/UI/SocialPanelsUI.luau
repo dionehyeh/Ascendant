@@ -32,6 +32,12 @@ local WAYSTONES = {
 	},
 }
 
+local HOUSING_NAMES = {
+	"Tier 1: Adventurer Campfire",
+	"Tier 2: Timber Sanctuary Cabin",
+	"Tier 3: Celestial Astral Manor",
+}
+
 function SocialPanelsUI.RenderParty(scroll: ScrollingFrame, remotes: RemotesTable)
 	local addRow = UIStyle.AddRow
 	addRow(
@@ -98,7 +104,7 @@ function SocialPanelsUI.RenderGuilds(scroll: ScrollingFrame, remotes: RemotesTab
 	addRow(
 		scroll,
 		order,
-		"Found New Guild (" .. myName .. "'s Order)",
+		"Found New Guild (" .. myName .. " Order)",
 		"Creates a Guild under your chosen Faction for territory control.",
 		"Found",
 		function()
@@ -262,6 +268,68 @@ function SocialPanelsUI.RenderWaystones(
 	for i, w in WAYSTONES do
 		UIStyle.AddRow(scroll, i, w.Name, w.Desc, "Travel", function()
 			remotes.FastTravel:FireServer(w.Id)
+			closeFn()
+		end)
+	end
+end
+
+function SocialPanelsUI.RenderHousing(scroll: ScrollingFrame, remotes: RemotesTable)
+	local profile = ProfileClientState.GetProfile()
+	local tier = if profile then profile.HousingTier else 1
+	local currentName = HOUSING_NAMES[tier] or HOUSING_NAMES[1]
+	if tier < 3 then
+		local nextTier = tier + 1
+		local costA = nextTier * 65
+		local costOre = nextTier * 2
+		UIStyle.AddRow(
+			scroll,
+			1,
+			currentName,
+			string.format(
+				"Upgrade to %s (%d Aurels, %d Iron Ore)",
+				HOUSING_NAMES[nextTier],
+				costA,
+				costOre
+			),
+			"Upgrade",
+			function()
+				remotes.HousingAction:FireServer("Upgrade")
+			end
+		)
+	else
+		UIStyle.AddRow(
+			scroll,
+			1,
+			currentName,
+			"Maximum Sanctuary Tier reached in Verdant Outpost.",
+			"Max",
+			nil
+		)
+	end
+end
+
+function SocialPanelsUI.RenderSpire(
+	scroll: ScrollingFrame,
+	remotes: RemotesTable,
+	closeFn: () -> ()
+)
+	local profile = ProfileClientState.GetProfile()
+	local highest = if profile then profile.HighestSpireFloor else 0
+	local nextFloor = highest + 1
+	UIStyle.AddRow(
+		scroll,
+		1,
+		"Abyssal Spire — Highest Cleared: Floor " .. tostring(highest),
+		"Escalating solo/party boss trial with bonus XP and Aurels.",
+		"Floor " .. tostring(nextFloor),
+		function()
+			remotes.SpireAction:FireServer("StartFloor", nextFloor)
+			closeFn()
+		end
+	)
+	if highest >= 1 then
+		UIStyle.AddRow(scroll, 2, "Replay Floor 1", "Warm-up trial floor.", "Enter F1", function()
+			remotes.SpireAction:FireServer("StartFloor", 1)
 			closeFn()
 		end)
 	end

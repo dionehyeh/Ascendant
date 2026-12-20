@@ -15,7 +15,6 @@ ASCENDANT: Realms of Eternity — multiplayer anime-inspired fantasy RPG built o
 - Linux-only dev and Studio testing via Flatpak Vinegar + Rojo; dropped Windows drive sync (TD-006)
 
 ## Notes
-- Phase 2 Combat Prototype built: 3-hit light combo, server i-frames dodge with recovery cancel, soft target lock, WardenConstruct telegraphed slam + 1.4s Exposed counter window, HUD bars; selene 0 errors/warnings, rojo build ok (25.6K)
 - New feature: feat(phase2): add 3-hit combo, dodge i-frames, and telegraphed Warden counter loop [src/client/Bootstrap.client.luau]
 - Built Phase 3-4 Vertical Slice: versioned ProfileStoreService (schemaVersion=1), ProgressionService (Level/XP, Astral Mastery, Ore/Shard gather, Aetherforge Smithing, visible welded blades, Obelisk discovery, NPC Kaelen, Quests), PartyService shared credit, unified EnemyService (Warden Slam +...
 - New feature: feat(phase3-4): add progression, smithing, party credit, Stalker AI, and 3D lock reticle [src/client/Bootstrap.client.luau]
@@ -25,6 +24,7 @@ ASCENDANT: Realms of Eternity — multiplayer anime-inspired fantasy RPG built o
 - 10-Iteration Leap (Phases 5-8 Core) built: WorldArtHelper multi-region world (Outpost/Shrine/Frostfang/Emberpeak/Sanctum/DuelRing), Heavy Breaker [X], Guard & Perfect Parry [Z], Burn/Frostbite/Ward/Fury, 3 Races + Lv.4 Evolution, 5 Classes (9 skills), Armor + Runic Enchanting [N], Atomic...
 - New feature: feat(phases5-8): 10-iteration RPG expansion with regions, parry, 5 classes, enchanting, guilds, and trade [src/client/Controllers/AbilityController.luau]
 - New feature: feat(phases5-8): 10-iteration RPG expansion with regions, parry, 5 classes, enchanting, guilds, and trade [src/client/Controllers/AbilityController.luau]
+- 30x Expansion built: NTE-style full-body Transform animator (360 spin Step 2, aerial slam Step 3, overhead Heavy [X], Guard [Z], Dash lean), translucent Afterimage ghosts, layered inner+outer anime slash ribbons & shockwave rings, Class Mantle, canyon cliffs + Mana Waterfall, Housing Plot [H]...
 
 ## Key files
 - `PROJECT_STATUS.md`
@@ -42,11 +42,11 @@ ASCENDANT: Realms of Eternity — multiplayer anime-inspired fantasy RPG built o
 - `src/server/Persistence/ProfileStoreService.luau`
 - `src/client/Controllers/ProfileClientState.luau`
 - `src/client/Controllers/GraphicsController.luau`
-- `src/client/UI/UIStyle.luau`
 - `src/client/UI/SocialPanelsUI.luau`
+- `src/client/UI/UIStyle.luau`
 - `dionehyeh/Ascendant.git`
 - `starter.md`
-- `ARCHITECTURE.md`
+- `ASSET_REGISTER.md`
 
 ## Open questions
 - None logged yet.

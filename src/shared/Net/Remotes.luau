@@ -28,6 +28,11 @@ export type RemotesTable = {
 	GuildAction: RemoteEvent,
 	FastTravel: RemoteEvent,
 	PvpToggle: RemoteEvent,
+	EquipTitle: RemoteEvent,
+	HousingAction: RemoteEvent,
+	SpireAction: RemoteEvent,
+	ToggleCompanion: RemoteEvent,
+	WorldEventSync: RemoteEvent,
 	NotifyToast: RemoteEvent,
 }
 
@@ -55,6 +60,11 @@ local REMOTE_NAMES = {
 	"GuildAction",
 	"FastTravel",
 	"PvpToggle",
+	"EquipTitle",
+	"HousingAction",
+	"SpireAction",
+	"ToggleCompanion",
+	"WorldEventSync",
 	"NotifyToast",
 }
 
