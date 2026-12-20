@@ -15,7 +15,6 @@ ASCENDANT: Realms of Eternity — multiplayer anime-inspired fantasy RPG built o
 - Linux-only dev and Studio testing via Flatpak Vinegar + Rojo; dropped Windows drive sync (TD-006)
 
 ## Notes
-- New feature: feat(phase2): add 3-hit combo, dodge i-frames, and telegraphed Warden counter loop [src/client/Bootstrap.client.luau]
 - Built Phase 3-4 Vertical Slice: versioned ProfileStoreService (schemaVersion=1), ProgressionService (Level/XP, Astral Mastery, Ore/Shard gather, Aetherforge Smithing, visible welded blades, Obelisk discovery, NPC Kaelen, Quests), PartyService shared credit, unified EnemyService (Warden Slam +...
 - New feature: feat(phase3-4): add progression, smithing, party credit, Stalker AI, and 3D lock reticle [src/client/Bootstrap.client.luau]
 - Phase 5 First Complete Region Slice built: procedural sword swings + BladeTrail, 3 Races (Sylvan/Drakkin/Astralborn), 3 Classes (Bladeweaver/Pyromancer/rare AstralSovereign), 5 skills + Mana, Alchemy Cauldron + potions, Merchant Lyra Aurels shop, Mana Stream Bridge + Outpost Hall + Shattered...
@@ -25,27 +24,28 @@ ASCENDANT: Realms of Eternity — multiplayer anime-inspired fantasy RPG built o
 - New feature: feat(phases5-8): 10-iteration RPG expansion with regions, parry, 5 classes, enchanting, guilds, and trade [src/client/Controllers/AbilityController.luau]
 - New feature: feat(phases5-8): 10-iteration RPG expansion with regions, parry, 5 classes, enchanting, guilds, and trade [src/client/Controllers/AbilityController.luau]
 - 30x Expansion built: NTE-style full-body Transform animator (360 spin Step 2, aerial slam Step 3, overhead Heavy [X], Guard [Z], Dash lean), translucent Afterimage ghosts, layered inner+outer anime slash ribbons & shockwave rings, Class Mantle, canyon cliffs + Mana Waterfall, Housing Plot [H]...
+- New feature: feat(combat+world): NTE full-body animations, afterimages, cliffs, housing, spire, companion, and rift events [src/client/Bootstrap.client.luau]
 
 ## Key files
 - `PROJECT_STATUS.md`
 - `src/client/Controllers/AbilityController.luau`
 - `src/client/UI/PrototypeHUD.luau`
-- `src/client/Controllers/CameraController.luau`
 - `src/client/Controllers/CombatController.luau`
 - `src/client/UI/PanelsUI.luau`
-- `ENGINE_COMPARISON.md`
-- `src/server/Services/CombatService.luau`
-- `src/server/Bootstrap.server.luau`
+- `src/client/Controllers/CameraController.luau`
 - `src/client/Controllers/ProceduralAnimController.luau`
-- `TECHNICAL_DECISIONS.md`
+- `ENGINE_COMPARISON.md`
 - `src/client/Bootstrap.client.luau`
-- `src/server/Persistence/ProfileStoreService.luau`
+- `src/server/Bootstrap.server.luau`
+- `src/server/Services/CombatService.luau`
 - `src/client/Controllers/ProfileClientState.luau`
+- `TECHNICAL_DECISIONS.md`
+- `src/server/Persistence/ProfileStoreService.luau`
+- `src/client/Controllers/MovementController.luau`
 - `src/client/Controllers/GraphicsController.luau`
-- `src/client/UI/SocialPanelsUI.luau`
 - `src/client/UI/UIStyle.luau`
+- `src/client/UI/SocialPanelsUI.luau`
 - `dionehyeh/Ascendant.git`
-- `starter.md`
 - `ASSET_REGISTER.md`
 
 ## Open questions
