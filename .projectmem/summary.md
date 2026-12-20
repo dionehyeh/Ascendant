@@ -21,22 +21,28 @@ ASCENDANT: Realms of Eternity — multiplayer anime-inspired fantasy RPG built o
 - New feature: feat(phase1): scaffold Rojo project and Phase 1 Verdant Outpost slice [default.project.json]
 - Installed Flatpak Vinegar (org.vinegarhq.Vinegar 1.9.4) on Linux; added user desktop entry for Rofi drun
 - Phase 2 Combat Prototype built: 3-hit light combo, server i-frames dodge with recovery cancel, soft target lock, WardenConstruct telegraphed slam + 1.4s Exposed counter window, HUD bars; selene 0 errors/warnings, rojo build ok (25.6K)
+- New feature: feat(phase2): add 3-hit combo, dodge i-frames, and telegraphed Warden counter loop [src/client/Bootstrap.client.luau]
 
 ## Key files
 - `ENGINE_COMPARISON.md`
-- `TECHNICAL_DECISIONS.md`
 - `PROJECT_STATUS.md`
+- `TECHNICAL_DECISIONS.md`
+- `src/client/Bootstrap.client.luau`
+- `src/client/Controllers/CameraController.luau`
+- `src/client/Controllers/AbilityController.luau`
 - `dionehyeh/Ascendant.git`
-- `blueprint.md`
-- `ASSET_REGISTER.md`
 - `ARCHITECTURE.md`
+- `ASSET_REGISTER.md`
+- `blueprint.md`
 - `starter.md`
 - `rokit.toml`
 - `selene.toml`
-- `src/client/Controllers/CameraController.luau`
-- `src/client/Controllers/AbilityController.luau`
 - `default.project.json`
-- `src/client/Bootstrap.client.luau`
+- `src/server/Bootstrap.server.luau`
+- `src/client/UI/PrototypeHUD.luau`
+- `src/client/Controllers/CombatController.luau`
+- `src/client/Controllers/MovementController.luau`
+- `src/server/Services/CombatService.luau`
 
 ## Open questions
 - None logged yet.
