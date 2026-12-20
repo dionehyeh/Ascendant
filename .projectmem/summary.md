@@ -1,0 +1,31 @@
+# projectmem - ascendant
+
+_Last updated: 2026-12-20_
+
+## Project purpose
+ASCENDANT: Realms of Eternity — multiplayer anime-inspired fantasy RPG built on a ₹0 initial budget with Linux-first engineering. Governed by `blueprint.md` (Constitution v3.0) and `starter.md` (Phase 0 gate).
+
+## Recent issues
+- No issues logged yet.
+
+## Decisions
+- Phase 0 restart on dionehyeh/Ascendant.git with zero gameplay code until engine approval (TECHNICAL_DECISIONS.md)
+- Recommend Roblox (Luau + Rojo) as primary candidate for 0-budget multiplayer hosting, with Godot 4 as native-Linux alternative; awaiting developer approval (ENGINE_COMPARISON.md)
+
+## Notes
+- gotcha: Stock Proton/Wine fails for Roblox Studio on Linux; use Vinegar (custom Wine wrapper) if Roblox is approved (ENGINE_COMPARISON.md)
+- gotcha: Host RAM is 7.1 GiB (with 15 GiB swap); keep textures downscaled (256-512px) and close heavy apps during Studio/Godot runs (PROJECT_STATUS.md)
+- Key files: blueprint.md (constitution v3.0), starter.md (Phase 0 gate), ENGINE_COMPARISON.md, ASSET_REGISTER.md, ARCHITECTURE.md
+
+## Key files
+- `ENGINE_COMPARISON.md`
+- `TECHNICAL_DECISIONS.md`
+- `dionehyeh/Ascendant.git`
+- `PROJECT_STATUS.md`
+- `blueprint.md`
+- `ASSET_REGISTER.md`
+- `ARCHITECTURE.md`
+- `starter.md`
+
+## Open questions
+- None logged yet.

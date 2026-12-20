@@ -1,0 +1,35 @@
+.projectmem/events.jsonl
+.projectmem/watch.pid
+.projectmem/watch.log
+.projectmem/structure.json
+.codegraph/
+
+# OS & editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.vscode/.ropeproject
+
+# Large binary / raw downloaded assets (keep repo lean; track via ASSET_REGISTER.md)
+assets_raw/
+downloads/
+*.zip
+*.tar.gz
+*.7z
+*.rar
+*.blend1
+
+# Engine caches & build outputs (future)
+.godot/
+*.apk
+*.aab
+*.ipa
+*.exe
+*.pck
+*.rbxl
+*.rbxlx
+build/
+dist/
+Packages/
