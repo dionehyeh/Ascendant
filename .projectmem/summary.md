@@ -24,6 +24,7 @@ ASCENDANT: Realms of Eternity — multiplayer anime-inspired fantasy RPG built o
 - Phase 2 Combat Prototype built: 3-hit light combo, server i-frames dodge with recovery cancel, soft target lock, WardenConstruct telegraphed slam + 1.4s Exposed counter window, HUD bars; selene 0 errors/warnings, rojo build ok (25.6K)
 - New feature: feat(phase2): add 3-hit combo, dodge i-frames, and telegraphed Warden counter loop [src/client/Bootstrap.client.luau]
 - Built Phase 3-4 Vertical Slice: versioned ProfileStoreService (schemaVersion=1), ProgressionService (Level/XP, Astral Mastery, Ore/Shard gather, Aetherforge Smithing, visible welded blades, Obelisk discovery, NPC Kaelen, Quests), PartyService shared credit, unified EnemyService (Warden Slam +...
+- New feature: feat(phase3-4): add progression, smithing, party credit, Stalker AI, and 3D lock reticle [src/client/Bootstrap.client.luau]
 
 ## Key files
 - `ENGINE_COMPARISON.md`
@@ -32,19 +33,20 @@ ASCENDANT: Realms of Eternity — multiplayer anime-inspired fantasy RPG built o
 - `src/client/Controllers/CameraController.luau`
 - `src/client/Bootstrap.client.luau`
 - `src/client/Controllers/AbilityController.luau`
-- `dionehyeh/Ascendant.git`
-- `ARCHITECTURE.md`
-- `starter.md`
-- `ASSET_REGISTER.md`
-- `blueprint.md`
-- `default.project.json`
-- `selene.toml`
-- `rokit.toml`
-- `src/client/Controllers/CombatController.luau`
-- `src/client/Controllers/MovementController.luau`
+- `src/server/Bootstrap.server.luau`
 - `src/client/UI/PrototypeHUD.luau`
 - `src/server/Services/CombatService.luau`
-- `src/server/Bootstrap.server.luau`
+- `dionehyeh/Ascendant.git`
+- `starter.md`
+- `ARCHITECTURE.md`
+- `blueprint.md`
+- `ASSET_REGISTER.md`
+- `rokit.toml`
+- `selene.toml`
+- `default.project.json`
+- `src/client/Controllers/MovementController.luau`
+- `src/client/Controllers/CombatController.luau`
+- `src/client/UI/PanelsUI.luau`
 
 ## Open questions
 - None logged yet.
