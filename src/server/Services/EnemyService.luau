@@ -2,6 +2,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameTypes = require(Shared.Types.GameTypes)
@@ -25,13 +26,73 @@ local STATE_COLORS: { [EnemyState]: Color3 } = {
 	Recovery = Color3.fromRGB(190, 145, 90),
 }
 
-local function setVisualState(model: Model, state: EnemyState)
+local function updateArmPose(model: Model, pitchDeg: number, duration: number)
+	local torso = model.PrimaryPart
+	local motor = if torso then torso:FindFirstChild("WeaponArmMotor") else nil
+	if not motor or not motor:IsA("Motor6D") then
+		return
+	end
+	local base = CFrame.new(motor.C0.Position)
+	TweenService
+		:Create(motor, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			C0 = base * CFrame.Angles(math.rad(pitchDeg), 0, 0),
+		})
+		:Play()
+end
+
+local function updateOverheadBar(
+	model: Model,
+	humanoid: Humanoid,
+	state: EnemyState,
+	spec: EnemyArchetypeSpec
+)
+	local head = model:FindFirstChild("Head")
+	local plate = if head then head:FindFirstChild("EnemyOverheadPlate") else nil
+	if not plate then
+		return
+	end
+	local hpFill = plate:FindFirstChild("HpFill", true)
+	if hpFill and hpFill:IsA("Frame") then
+		hpFill.Size =
+			UDim2.fromScale(math.clamp(humanoid.Health / math.max(1, humanoid.MaxHealth), 0, 1), 1)
+		hpFill.BackgroundColor3 = STATE_COLORS[state]
+	end
+	local nameLabel = plate:FindFirstChild("NameLabel")
+	if nameLabel and nameLabel:IsA("TextLabel") then
+		if state == "Windup" then
+			nameLabel.Text = spec.DisplayName .. " [WINDUP!]"
+		elseif state == "Exposed" then
+			nameLabel.Text = spec.DisplayName .. " [EXPOSED!]"
+		else
+			nameLabel.Text = spec.DisplayName
+		end
+	end
+end
+
+local function setVisualState(
+	model: Model,
+	humanoid: Humanoid,
+	state: EnemyState,
+	spec: EnemyArchetypeSpec
+)
 	model:SetAttribute("EnemyState", state)
 	model:SetAttribute("Exposed", state == "Exposed")
 	local core = model:FindFirstChild("CoreCrystal")
 	if core and core:IsA("BasePart") then
 		core.Color = STATE_COLORS[state]
 	end
+
+	if state == "Windup" then
+		updateArmPose(model, 145, 0.25)
+	elseif state == "Strike" then
+		updateArmPose(model, -45, 0.1)
+	elseif state == "Exposed" then
+		updateArmPose(model, -80, 0.2)
+	else
+		updateArmPose(model, 0, 0.25)
+	end
+
+	updateOverheadBar(model, humanoid, state, spec)
 end
 
 local function findNearestPlayer(pos: Vector3, maxRange: number): (Player?, BasePart?)
@@ -118,8 +179,13 @@ function EnemyService.StartEnemy(
 	end
 
 	local homePos = (model:GetAttribute("HomePosition") :: Vector3?) or root.Position
-	local floorY = homePos.Y - (root.Size.Y * 0.5) - 0.1
+	local floorY = homePos.Y - (root.Size.Y * 0.5) - 0.8
 	local patternIndex = 0
+
+	humanoid.HealthChanged:Connect(function()
+		local state = ((model:GetAttribute("EnemyState") :: string?) or "Idle") :: EnemyState
+		updateOverheadBar(model, humanoid, state, spec)
+	end)
 
 	task.spawn(function()
 		while model.Parent do
@@ -143,7 +209,7 @@ function EnemyService.StartEnemy(
 	task.spawn(function()
 		while model.Parent do
 			if humanoid.Health <= 0 then
-				setVisualState(model, "Recovery")
+				setVisualState(model, humanoid, "Recovery", spec)
 				local contributors = CombatService.ConsumeContributors(model)
 				local recipients = PartyGuildService.GetCreditRecipients(contributors)
 				if #recipients > 0 then
@@ -164,14 +230,14 @@ function EnemyService.StartEnemy(
 				if model.Parent then
 					humanoid.Health = humanoid.MaxHealth
 					root.CFrame = CFrame.new(homePos)
-					setVisualState(model, "Idle")
+					setVisualState(model, humanoid, "Idle", spec)
 				end
 				continue
 			end
 
 			local _, targetRoot = findNearestPlayer(root.Position, spec.AggroRange)
 			if not targetRoot then
-				setVisualState(model, "Idle")
+				setVisualState(model, humanoid, "Idle", spec)
 				if (root.Position - homePos).Magnitude > 3 then
 					humanoid:MoveTo(homePos)
 				end
@@ -191,7 +257,7 @@ function EnemyService.StartEnemy(
 			local isFrost = spec.AttackMode == "FrostPulse"
 
 			humanoid:MoveTo(root.Position)
-			setVisualState(model, "Windup")
+			setVisualState(model, humanoid, "Windup", spec)
 			local targetPos = targetRoot.Position
 			local strikeOrigin = if spec.AttackMode == "Lunge"
 				then Vector3.new(targetPos.X, floorY, targetPos.Z)
@@ -209,7 +275,7 @@ function EnemyService.StartEnemy(
 				continue
 			end
 
-			setVisualState(model, "Strike")
+			setVisualState(model, humanoid, "Strike", spec)
 			if spec.AttackMode == "Lunge" then
 				local flatTarget = Vector3.new(strikeOrigin.X, root.Position.Y, strikeOrigin.Z)
 				root.CFrame = CFrame.lookAt(flatTarget, flatTarget + root.CFrame.LookVector)
@@ -236,7 +302,7 @@ function EnemyService.StartEnemy(
 			local exposedDuration = if wasParried
 				then spec.ExposedSeconds + 0.6
 				else spec.ExposedSeconds
-			setVisualState(model, "Exposed")
+			setVisualState(model, humanoid, "Exposed", spec)
 			remotes.EnemyTelegraph:FireAllClients(
 				"Exposed",
 				Vector3.new(root.Position.X, floorY, root.Position.Z),
@@ -249,7 +315,7 @@ function EnemyService.StartEnemy(
 				continue
 			end
 
-			setVisualState(model, "Recovery")
+			setVisualState(model, humanoid, "Recovery", spec)
 			task.wait(spec.RecoverySeconds)
 		end
 	end)

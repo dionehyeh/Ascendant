@@ -12,6 +12,7 @@ local QuestDefs = require(Shared.Definitions.QuestDefs)
 local RaceDefs = require(Shared.Definitions.RaceDefs)
 local RecipeDefs = require(Shared.Definitions.RecipeDefs)
 local Remotes = require(Shared.Net.Remotes)
+local TalentDefs = require(Shared.Definitions.TalentDefs)
 local TitleDefs = require(Shared.Definitions.TitleDefs)
 
 local ProfileClientState = require(script.Parent.Parent.Controllers.ProfileClientState)
@@ -35,6 +36,14 @@ type PanelKind =
 	| "Spire"
 
 local PanelsUI = {}
+
+local function getAvailableTalentPoints(profile: any): number
+	local spent = 0
+	for _, r in profile.Talents do
+		spent += r
+	end
+	return math.max(0, (profile.Level - 1) - spent)
+end
 
 local function buildRacePicker(screen: ScreenGui, remotes: RemotesTable): Frame
 	local modal = Instance.new("Frame")
@@ -321,7 +330,8 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 				)
 			end
 		elseif activePanel == "Classes" then
-			titleBar.Text = "Classes, Evolution & Titles [K]"
+			local pts = if profile then getAvailableTalentPoints(profile) else 0
+			titleBar.Text = string.format("Classes, Talents & Titles [K] · %d Talent Pts", pts)
 			local order = 1
 			if profile then
 				local race = RaceDefs.ById[profile.RaceId]
@@ -347,6 +357,26 @@ function PanelsUI.Init(screen: ScreenGui, remotes: RemotesTable)
 					nil,
 					nil,
 					race.AccentColor
+				)
+				order += 1
+			end
+			for _, tal in TalentDefs.List do
+				local cur = if profile then (profile.Talents[tal.Id] or 0) else 0
+				local maxed = cur >= tal.MaxRank
+				UIStyle.AddRow(
+					scroll,
+					order,
+					string.format("Talent: %s (%d/%d)", tal.Name, cur, tal.MaxRank),
+					tal.Description,
+					if maxed then "Max" elseif pts > 0 then "+1 Pt" else nil,
+					if not maxed and pts > 0
+						then function()
+							remotes.UpgradeTalent:FireServer(tal.Id)
+						end
+						else nil,
+					nil,
+					nil,
+					tal.Color
 				)
 				order += 1
 			end

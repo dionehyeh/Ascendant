@@ -149,6 +149,14 @@ export type TitleSpec = {
 	Color: Color3,
 }
 
+export type TalentSpec = {
+	Id: string,
+	Name: string,
+	Description: string,
+	MaxRank: number,
+	Color: Color3,
+}
+
 export type PlayerProfile = {
 	SchemaVersion: number,
 	RaceId: string,
@@ -160,6 +168,8 @@ export type PlayerProfile = {
 	GuildId: string?,
 	EquippedTitle: string,
 	UnlockedTitles: { [string]: boolean },
+	Talents: { [string]: number },
+	MasterworkBonus: number,
 	HousingTier: number,
 	HighestSpireFloor: number,
 	CompanionActive: boolean,

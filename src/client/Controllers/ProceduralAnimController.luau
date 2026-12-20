@@ -27,6 +27,7 @@ type ActivePose = {
 
 local activePoses: { [Model]: ActivePose } = {}
 local guardHeld: { [Model]: boolean } = {}
+local combatReadyUntil: { [Model]: number } = {}
 
 local JOINT_PATHS: { [string]: { string } } = {
 	Root = { "LowerTorso", "Root" },
@@ -93,6 +94,15 @@ local function applyPose(character: Model, goal: JointGoal, alpha: number, spinA
 	end
 end
 
+local READY_STANCE: JointGoal = {
+	Waist = CFrame.Angles(math.rad(-6), math.rad(-18), 0),
+	Neck = CFrame.Angles(0, math.rad(16), 0),
+	RightShoulder = CFrame.Angles(math.rad(18), math.rad(-18), math.rad(34)),
+	RightElbow = CFrame.Angles(math.rad(38), 0, 0),
+	LeftShoulder = CFrame.Angles(math.rad(28), math.rad(14), math.rad(-18)),
+	LeftElbow = CFrame.Angles(math.rad(42), 0, 0),
+}
+
 local GUARD_POSE: JointGoal = {
 	Waist = CFrame.Angles(math.rad(-8), math.rad(28), 0),
 	Neck = CFrame.Angles(0, math.rad(-24), 0),
@@ -102,9 +112,13 @@ local GUARD_POSE: JointGoal = {
 	LeftElbow = CFrame.Angles(math.rad(62), 0, 0),
 }
 
+function ProceduralAnimController.MarkCombatActive(character: Model, seconds: number?)
+	combatReadyUntil[character] = os.clock() + (seconds or 3.5)
+end
+
 function ProceduralAnimController.PlaySlash(character: Model, stepIndex: number)
+	ProceduralAnimController.MarkCombatActive(character, 4.0)
 	if stepIndex == 1 then
-		-- Diagonal rising anime whip
 		activePoses[character] = {
 			StartAt = os.clock(),
 			WindupTime = 0.08,
@@ -126,7 +140,6 @@ function ProceduralAnimController.PlaySlash(character: Model, stepIndex: number)
 			},
 		}
 	elseif stepIndex == 2 then
-		-- Full 360 spinning horizontal cleave
 		activePoses[character] = {
 			StartAt = os.clock(),
 			WindupTime = 0.22,
@@ -150,7 +163,6 @@ function ProceduralAnimController.PlaySlash(character: Model, stepIndex: number)
 			},
 		}
 	elseif stepIndex == 4 then
-		-- Heavy Breaker overhead arch + slam
 		activePoses[character] = {
 			StartAt = os.clock(),
 			WindupTime = 0.14,
@@ -172,7 +184,6 @@ function ProceduralAnimController.PlaySlash(character: Model, stepIndex: number)
 			},
 		}
 	else
-		-- Step 3 aerial hop slam finisher
 		activePoses[character] = {
 			StartAt = os.clock(),
 			WindupTime = 0.12,
@@ -196,6 +207,7 @@ function ProceduralAnimController.PlaySlash(character: Model, stepIndex: number)
 end
 
 function ProceduralAnimController.PlayCast(character: Model, duration: number)
+	ProceduralAnimController.MarkCombatActive(character, 4.0)
 	activePoses[character] = {
 		StartAt = os.clock(),
 		WindupTime = math.max(0.08, duration),
@@ -216,6 +228,7 @@ function ProceduralAnimController.PlayCast(character: Model, duration: number)
 end
 
 function ProceduralAnimController.PlayDash(character: Model, duration: number)
+	ProceduralAnimController.MarkCombatActive(character, 3.0)
 	activePoses[character] = {
 		StartAt = os.clock(),
 		WindupTime = 0.04,
@@ -237,11 +250,22 @@ end
 
 function ProceduralAnimController.PlayGuard(character: Model, active: boolean)
 	guardHeld[character] = if active then true else nil
+	if active then
+		ProceduralAnimController.MarkCombatActive(character, 3.5)
+	end
 end
 
 function ProceduralAnimController.Init()
 	RunService.RenderStepped:Connect(function()
 		local now = os.clock()
+
+		for char, untilTime in combatReadyUntil do
+			if not char.Parent or now > untilTime then
+				combatReadyUntil[char] = nil
+			elseif not activePoses[char] and not guardHeld[char] then
+				applyPose(char, READY_STANCE, 0.45, nil)
+			end
+		end
 
 		for char in guardHeld do
 			if not char.Parent then

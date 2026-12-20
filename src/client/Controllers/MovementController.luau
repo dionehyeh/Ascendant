@@ -19,6 +19,11 @@ local remotesRef: RemotesTable
 local lastDashAt = 0
 local dashListeners: { () -> () } = {}
 
+local function getEffectiveDashCooldown(): number
+	local scale = (Players.LocalPlayer:GetAttribute("DashCooldownScale") :: number?) or 1.0
+	return CombatTuning.Movement.DashCooldown * scale
+end
+
 local function bindCharacter(character: Model)
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	humanoid.WalkSpeed = CombatTuning.Movement.BaseWalkSpeed
@@ -52,7 +57,7 @@ end
 function MovementController.TriggerDash(): boolean
 	local now = os.clock()
 	local cfg = CombatTuning.Movement
-	if (now - lastDashAt) < cfg.DashCooldown then
+	if (now - lastDashAt) < getEffectiveDashCooldown() then
 		return false
 	end
 
@@ -87,7 +92,7 @@ function MovementController.TriggerDash(): boolean
 end
 
 function MovementController.GetDashCooldownRemaining(): number
-	return math.max(0, (lastDashAt + CombatTuning.Movement.DashCooldown) - os.clock())
+	return math.max(0, (lastDashAt + getEffectiveDashCooldown()) - os.clock())
 end
 
 function MovementController.OnDash(callback: () -> ())

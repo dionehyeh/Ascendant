@@ -1,7 +1,7 @@
 # ascendant — plan
 
 ## Active plans
-- [x] Phases 0–8 Vertical Foundation: Multi-region canyon world + waterfall, NTE-style full-body Transform combat animations + afterimages + layered slash/shockwave VFX, 3 Races + Evolution, 5 Classes (9 skills), 3 Professions, Housing [H], Abyssal Spire Endless Trial, Companion Wisp [U], Periodic Aether Rift World Events, Titles, Guilds/Factions/Territory [G], Atomic Trade [Y], Schema v4
+- [x] Phases 0–8 Vertical Foundation: Articulated enemy/boss rigs w/ Motor6D weapon arms & overhead HP plates, dynamic per-biome AtmosphereController, Sky-Ruins Archipelago, Sanctuary Heal Aura, Masterwork Forging, 4-node Talent Tree [K], Battle-Ready Stance, Combo Counter, Edge Vignette Flash, Server Astral Wisp [U], Schema v5
 - [ ] Playtest full build in Studio via Vinegar
 
 ## Next

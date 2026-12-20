@@ -13,7 +13,7 @@ local Remotes = require(Shared.Net.Remotes)
 type PlayerProfile = GameTypes.PlayerProfile
 type RemotesTable = Remotes.RemotesTable
 
-local SCHEMA_VERSION = 4
+local SCHEMA_VERSION = 5
 
 local ProfileStoreService = {}
 
@@ -37,6 +37,8 @@ local function createDefaultProfile(): PlayerProfile
 		UnlockedTitles = {
 			OutpostWanderer = true,
 		},
+		Talents = {},
+		MasterworkBonus = 0,
 		HousingTier = 1,
 		HighestSpireFloor = 0,
 		CompanionActive = true,
@@ -112,6 +114,8 @@ local function migrateProfile(raw: unknown): PlayerProfile
 			then data.EquippedTitle
 			else defaults.EquippedTitle,
 		UnlockedTitles = titles,
+		Talents = if typeof(data.Talents) == "table" then table.clone(data.Talents) else {},
+		MasterworkBonus = math.max(0, math.floor(tonumber(data.MasterworkBonus) or 0)),
 		HousingTier = math.max(1, math.floor(tonumber(data.HousingTier) or 1)),
 		HighestSpireFloor = math.max(0, math.floor(tonumber(data.HighestSpireFloor) or 0)),
 		CompanionActive = if data.CompanionActive == nil
@@ -209,7 +213,7 @@ function ProfileStoreService.Init(remotes: RemotesTable)
 
 	if game.PlaceId > 0 then
 		local ok, store = pcall(function()
-			return DataStoreService:GetDataStore("AscendantProfiles_v4")
+			return DataStoreService:GetDataStore("AscendantProfiles_v5")
 		end)
 		if ok then
 			dataStore = store

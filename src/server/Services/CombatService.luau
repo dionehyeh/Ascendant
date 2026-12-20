@@ -108,6 +108,7 @@ local function applyAreaHits(
 
 	local furyUntil = (casterModel:GetAttribute("FuryUntil") :: number?) or 0
 	local furyMult = if os.clock() <= furyUntil then 1.25 else 1.0
+	local counterTalentMult = ProgressionService.GetCounterBonusScale(attacker)
 	local profile = ProfileStoreService.Get(attacker)
 	local enchantId = if profile then profile.WeaponEnchant else nil
 
@@ -148,7 +149,8 @@ local function applyAreaHits(
 				enemyContributors[model][attacker] = true
 
 				local isExposed = model:GetAttribute("Exposed") == true
-				local mult = (if isExposed then counterMultiplier else 1.0) * furyMult
+				local mult = (if isExposed then (counterMultiplier * counterTalentMult) else 1.0)
+					* furyMult
 				local finalDamage = math.floor((baseDamage * mult) + 0.5)
 				humanoid:TakeDamage(finalDamage)
 
@@ -164,11 +166,10 @@ local function applyAreaHits(
 					if aHum and aHum.Health > 0 then
 						aHum.Health = math.min(aHum.MaxHealth, aHum.Health + 4)
 					end
+					local maxMana = (attacker:GetAttribute("MaxMana") :: number?)
+						or CombatTuning.Mana.MaxMana
 					local curMana = (casterModel:GetAttribute("Mana") :: number?) or 0
-					casterModel:SetAttribute(
-						"Mana",
-						math.min(CombatTuning.Mana.MaxMana, curMana + 4)
-					)
+					casterModel:SetAttribute("Mana", math.min(maxMana, curMana + 4))
 				end
 
 				local primary = model.PrimaryPart or part
@@ -239,22 +240,60 @@ function CombatService.Init(remotes: RemotesTable)
 		invulnerableUntil[player] = nil
 	end)
 
-	-- Server-authoritative Mana regen loop
+	-- Server-authoritative Mana regen + Wisp Companion support bolt loop
 	task.spawn(function()
+		local wispTick = 0
 		while true do
 			task.wait(0.25)
+			wispTick += 1
 			for _, player in Players:GetPlayers() do
 				local char = player.Character
-				if char then
-					local cur = (char:GetAttribute("Mana") :: number?) or CombatTuning.Mana.MaxMana
-					if cur < CombatTuning.Mana.MaxMana then
-						char:SetAttribute(
-							"Mana",
-							math.min(
-								CombatTuning.Mana.MaxMana,
-								cur + CombatTuning.Mana.RegenPerSecond * 0.25
-							)
-						)
+				local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
+				local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
+				if char and hum and hum.Health > 0 then
+					local maxMana = (player:GetAttribute("MaxMana") :: number?)
+						or CombatTuning.Mana.MaxMana
+					local regen = (player:GetAttribute("ManaRegen") :: number?)
+						or CombatTuning.Mana.RegenPerSecond
+					local cur = (char:GetAttribute("Mana") :: number?) or maxMana
+					if cur < maxMana then
+						char:SetAttribute("Mana", math.min(maxMana, cur + regen * 0.25))
+					end
+
+					if wispTick % 10 == 0 and root and root:IsA("BasePart") then
+						local profile = ProfileStoreService.Get(player)
+						local outpost = Workspace:FindFirstChild("VerdantOutpost")
+						if profile and profile.CompanionActive and outpost then
+							for _, child in outpost:GetChildren() do
+								if
+									child:IsA("Model")
+									and child:GetAttribute("CombatTarget") == true
+									and child.PrimaryPart
+								then
+									local eHum = child:FindFirstChildOfClass("Humanoid")
+									if
+										eHum
+										and eHum.Health > 0
+										and (child.PrimaryPart.Position - root.Position).Magnitude
+											<= 30
+									then
+										local dmg = 6 + profile.Level
+										eHum:TakeDamage(dmg)
+										if not enemyContributors[child] then
+											enemyContributors[child] = {}
+										end
+										enemyContributors[child][player] = true
+										remotes.HitFeedback:FireClient(
+											player,
+											child.PrimaryPart.Position,
+											dmg,
+											"Hit"
+										)
+										break
+									end
+								end
+							end
+						end
 					end
 				end
 			end
@@ -267,13 +306,15 @@ function CombatService.Init(remotes: RemotesTable)
 			return
 		end
 		local now = os.clock()
+		local cdScale = (player:GetAttribute("DashCooldownScale") :: number?) or 1.0
 		local readyAt = dodgeReadyAt[player] or 0
 		if (now + CombatTuning.Security.CooldownGraceSeconds) < readyAt then
 			return
 		end
 		guarding[player] = false
-		dodgeReadyAt[player] = now + CombatTuning.Movement.DashCooldown
-		invulnerableUntil[player] = now + CombatTuning.Movement.DodgeIframeSeconds
+		dodgeReadyAt[player] = now + (CombatTuning.Movement.DashCooldown * cdScale)
+		local extraIframe = (player:GetAttribute("ExtraIframe") :: number?) or 0
+		invulnerableUntil[player] = now + CombatTuning.Movement.DodgeIframeSeconds + extraIframe
 	end)
 
 	remotes.GuardState.OnServerEvent:Connect(function(player: Player, isDown: unknown)
@@ -405,7 +446,8 @@ function CombatService.Init(remotes: RemotesTable)
 				return
 			end
 
-			local curMana = (character:GetAttribute("Mana") :: number?) or CombatTuning.Mana.MaxMana
+			local maxMana = (player:GetAttribute("MaxMana") :: number?) or CombatTuning.Mana.MaxMana
+			local curMana = (character:GetAttribute("Mana") :: number?) or maxMana
 			if curMana < spec.ManaCost then
 				remotes.NotifyToast:FireClient(
 					player,

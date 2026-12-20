@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
@@ -19,6 +20,7 @@ local CameraController = require(script.Parent.Parent.Controllers.CameraControll
 local CombatController = require(script.Parent.Parent.Controllers.CombatController)
 local GraphicsController = require(script.Parent.Parent.Controllers.GraphicsController)
 local MovementController = require(script.Parent.Parent.Controllers.MovementController)
+local ProceduralAnimController = require(script.Parent.Parent.Controllers.ProceduralAnimController)
 local ProfileClientState = require(script.Parent.Parent.Controllers.ProfileClientState)
 local PanelsUI = require(script.Parent.PanelsUI)
 local UIStyle = require(script.Parent.UIStyle)
@@ -98,6 +100,32 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 	screen.IgnoreGuiInset = true
 	screen.Parent = playerGui
 
+	-- Screen-edge vignette flash overlay
+	local edgeFlash = Instance.new("Frame")
+	edgeFlash.Size = UDim2.fromScale(1, 1)
+	edgeFlash.BackgroundTransparency = 1
+	edgeFlash.ZIndex = 1
+	edgeFlash.Parent = screen
+	local edgeStroke = Instance.new("UIStroke")
+	edgeStroke.Thickness = 14
+	edgeStroke.Transparency = 1
+	edgeStroke.Color = Color3.fromRGB(72, 232, 255)
+	edgeStroke.Parent = edgeFlash
+
+	CombatController.OnScreenFlash(function(color: Color3)
+		edgeStroke.Color = color
+		edgeStroke.Transparency = 0.25
+		TweenService
+			:Create(
+				edgeStroke,
+				TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+				{
+					Transparency = 1,
+				}
+			)
+			:Play()
+	end)
+
 	PanelsUI.Init(screen, remotes)
 
 	local badge = Instance.new("Frame")
@@ -138,6 +166,20 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 	questLabel.TextSize = 11
 	questLabel.TextColor3 = Color3.fromRGB(220, 232, 244)
 	questLabel.Parent = badge
+
+	-- Combo Chain Counter (right-mid)
+	local comboLabel = Instance.new("TextLabel")
+	comboLabel.Size = UDim2.fromOffset(180, 42)
+	comboLabel.AnchorPoint = Vector2.new(1, 0.5)
+	comboLabel.Position = UDim2.new(1, -24, 0.45, 0)
+	comboLabel.BackgroundTransparency = 1
+	comboLabel.TextXAlignment = Enum.TextXAlignment.Right
+	comboLabel.Font = Enum.Font.GothamBold
+	comboLabel.TextSize = 22
+	comboLabel.TextColor3 = Color3.fromRGB(110, 238, 255)
+	comboLabel.TextStrokeTransparency = 0.2
+	comboLabel.Visible = false
+	comboLabel.Parent = screen
 
 	local eventBanner = Instance.new("TextLabel")
 	eventBanner.Size = UDim2.fromOffset(380, 24)
@@ -253,7 +295,10 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 	end
 
 	local lockBtn = makeActionBtn(54, Color3.fromRGB(34, 42, 56), "Lock\n[F]", function()
-		CameraController.ToggleLock()
+		local t = CameraController.ToggleLock()
+		if t and localPlayer.Character then
+			ProceduralAnimController.MarkCombatActive(localPlayer.Character, 6.0)
+		end
 	end)
 	local heavyBtn = makeActionBtn(62, Color3.fromRGB(72, 56, 36), "Break\n[X]", function()
 		CombatController.TriggerHeavyAttack()
@@ -363,6 +408,14 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 		eventBanner.Visible = ev ~= ""
 		eventBanner.Text = ev
 
+		local chain = CombatController.GetComboChain()
+		if chain >= 2 then
+			comboLabel.Visible = true
+			comboLabel.Text = string.format("%d HITS!", chain)
+		else
+			comboLabel.Visible = false
+		end
+
 		local profile = ProfileClientState.GetProfile()
 		if profile then
 			local race = RaceDefs.ById[profile.RaceId]
@@ -385,7 +438,12 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 			local pvpFlag = if localPlayer:GetAttribute("PvpOptIn") == true
 				then " · [DUEL PVP ON]"
 				else ""
-			zoneLabel.Text = ProfileClientState.GetZoneName(playerPos) .. pvpFlag
+			local zone = if playerPos
+					and playerPos.Y > 24
+					and playerPos.Y < 60
+				then "Sky-Ruins Archipelago"
+				else ProfileClientState.GetZoneName(playerPos)
+			zoneLabel.Text = zone .. pvpFlag
 
 			local nextQuestText = "All Trials Complete — Challenge Abyssal Spire or Chrono Titan!"
 			for _, q in QuestDefs do
@@ -420,11 +478,12 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 			hpLabel.Text =
 				string.format("HP %d / %d", math.ceil(hum.Health), math.floor(hum.MaxHealth))
 		end
+		local maxMana = (localPlayer:GetAttribute("MaxMana") :: number?)
+			or CombatTuning.Mana.MaxMana
 		if char then
-			local mana = (char:GetAttribute("Mana") :: number?) or CombatTuning.Mana.MaxMana
-			manaFill.Size = UDim2.fromScale(math.clamp(mana / CombatTuning.Mana.MaxMana, 0, 1), 1)
-			manaLabel.Text =
-				string.format("Mana %d / %d", math.floor(mana), CombatTuning.Mana.MaxMana)
+			local mana = (char:GetAttribute("Mana") :: number?) or maxMana
+			manaFill.Size = UDim2.fromScale(math.clamp(mana / maxMana, 0, 1), 1)
+			manaLabel.Text = string.format("Mana %d / %d", math.floor(mana), maxMana)
 		end
 
 		local dashRem = MovementController.GetDashCooldownRemaining()
@@ -471,6 +530,9 @@ function PrototypeHUD.Init(remotes: RemotesTable)
 		end
 
 		local locked = CameraController.GetLockedTarget()
+		if locked and char then
+			ProceduralAnimController.MarkCombatActive(char, 0.5)
+		end
 		lockBtn.BackgroundColor3 = if locked
 			then Color3.fromRGB(45, 130, 168)
 			else Color3.fromRGB(34, 42, 56)

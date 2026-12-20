@@ -135,6 +135,42 @@ local function weldParts(root: BasePart, child: BasePart)
 	weld.Parent = root
 end
 
+local function attachEnemyPlate(head: BasePart, spec: EnemyArchetypeSpec)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "EnemyOverheadPlate"
+	gui.Size = UDim2.fromOffset(170, 38)
+	gui.StudsOffset = Vector3.new(0, 2.4, 0)
+	gui.MaxDistance = 68
+	gui.Parent = head
+
+	local nameLabel = Instance.new("TextLabel")
+	nameLabel.Name = "NameLabel"
+	nameLabel.Size = UDim2.new(1, 0, 0, 16)
+	nameLabel.BackgroundTransparency = 1
+	nameLabel.Font = Enum.Font.GothamBold
+	nameLabel.TextScaled = true
+	nameLabel.TextColor3 = if spec.IsBoss
+		then Color3.fromRGB(255, 195, 92)
+		else Color3.fromRGB(235, 240, 248)
+	nameLabel.TextStrokeTransparency = 0.2
+	nameLabel.Text = spec.DisplayName
+	nameLabel.Parent = gui
+
+	local hpBg = Instance.new("Frame")
+	hpBg.Size = UDim2.new(1, -10, 0, 8)
+	hpBg.Position = UDim2.fromOffset(5, 20)
+	hpBg.BackgroundColor3 = Color3.fromRGB(20, 22, 30)
+	hpBg.BorderSizePixel = 0
+	hpBg.Parent = gui
+
+	local hpFill = Instance.new("Frame")
+	hpFill.Name = "HpFill"
+	hpFill.Size = UDim2.fromScale(1, 1)
+	hpFill.BackgroundColor3 = Color3.fromRGB(215, 72, 68)
+	hpFill.BorderSizePixel = 0
+	hpFill.Parent = hpBg
+end
+
 function WorldBuilderService.SpawnEnemyModel(
 	root: Folder,
 	spec: EnemyArchetypeSpec,
@@ -152,22 +188,37 @@ function WorldBuilderService.SpawnEnemyModel(
 	model:SetAttribute("EnemyState", "Idle")
 	model:SetAttribute("Exposed", false)
 	model:SetAttribute("DetailTier", 1)
-	model:SetAttribute("HomePosition", position + Vector3.new(0, 3.6 * scale, 0))
+	model:SetAttribute("HomePosition", position + Vector3.new(0, 4.4 * scale, 0))
 
 	local torso = makePart({
 		Name = "HumanoidRootPart",
-		Size = Vector3.new(3.2 * scale, 4.8 * scale, 2.2 * scale),
-		CFrame = CFrame.new(position + Vector3.new(0, 3.6 * scale, 0)),
+		Size = Vector3.new(2.8 * scale, 3.4 * scale, 1.8 * scale),
+		CFrame = CFrame.new(position + Vector3.new(0, 4.4 * scale, 0)),
 		Color = bodyColor,
 		Anchored = false,
 		DetailTier = 1,
 		Parent = model,
 	})
 
+	-- Articulated legs
+	for _, side in { -0.75, 0.75 } do
+		local leg = makePart({
+			Name = if side < 0 then "LeftLeg" else "RightLeg",
+			Size = Vector3.new(1.0 * scale, 2.7 * scale, 1.1 * scale),
+			CFrame = CFrame.new(position + Vector3.new(side * scale, 1.35 * scale, 0)),
+			Color = bodyColor,
+			Anchored = false,
+			DetailTier = 1,
+			Parent = model,
+		})
+		weldParts(torso, leg)
+	end
+
+	-- Glowing core & head + visor
 	local core = makePart({
 		Name = "CoreCrystal",
-		Size = Vector3.new(1.4 * scale, 1.8 * scale, 2.4 * scale),
-		CFrame = CFrame.new(position + Vector3.new(0, 3.8 * scale, 0)),
+		Size = Vector3.new(1.2 * scale, 1.6 * scale, 2.0 * scale),
+		CFrame = CFrame.new(position + Vector3.new(0, 4.5 * scale, 0)),
 		Color = accentColor,
 		Material = Enum.Material.Neon,
 		Anchored = false,
@@ -179,20 +230,22 @@ function WorldBuilderService.SpawnEnemyModel(
 
 	local head = makePart({
 		Name = "Head",
-		Size = Vector3.new(2.0 * scale, 2.0 * scale, 2.0 * scale),
-		CFrame = CFrame.new(position + Vector3.new(0, 7.2 * scale, 0)),
+		Size = Vector3.new(1.8 * scale, 1.8 * scale, 1.8 * scale),
+		CFrame = CFrame.new(position + Vector3.new(0, 7.1 * scale, 0)),
 		Color = if spec.IsBoss then Color3.fromRGB(220, 175, 92) else Color3.fromRGB(154, 158, 168),
 		Anchored = false,
 		DetailTier = 1,
 		Parent = model,
 	})
 	weldParts(torso, head)
+	attachEnemyPlate(head, spec)
 
+	-- Pauldrons & Left Arm
 	for _, side in { -1, 1 } do
 		local pauldron = makePart({
 			Name = if side < 0 then "LeftPauldron" else "RightPauldron",
-			Size = Vector3.new(1.6 * scale, 1.4 * scale, 2.4 * scale),
-			CFrame = CFrame.new(position + Vector3.new(side * 2.3 * scale, 5.4 * scale, 0))
+			Size = Vector3.new(1.4 * scale, 1.2 * scale, 2.1 * scale),
+			CFrame = CFrame.new(position + Vector3.new(side * 2.1 * scale, 5.7 * scale, 0))
 				* CFrame.Angles(0, 0, math.rad(-side * 16)),
 			Color = accentColor,
 			Anchored = false,
@@ -203,11 +256,57 @@ function WorldBuilderService.SpawnEnemyModel(
 		weldParts(torso, pauldron)
 	end
 
+	local leftArm = makePart({
+		Name = "LeftArm",
+		Size = Vector3.new(0.95 * scale, 3.0 * scale, 0.95 * scale),
+		CFrame = CFrame.new(position + Vector3.new(-2.1 * scale, 3.8 * scale, 0)),
+		Color = bodyColor,
+		Anchored = false,
+		CanCollide = false,
+		DetailTier = 1,
+		Parent = model,
+	})
+	weldParts(torso, leftArm)
+
+	-- Articulated Right Weapon Arm driven by Motor6D for windup/slam animation
+	local rightArm = makePart({
+		Name = "RightArm",
+		Size = Vector3.new(0.95 * scale, 3.0 * scale, 0.95 * scale),
+		CFrame = CFrame.new(position + Vector3.new(2.1 * scale, 3.8 * scale, 0)),
+		Color = bodyColor,
+		Anchored = false,
+		CanCollide = false,
+		DetailTier = 1,
+		Parent = model,
+	})
+	local armMotor = Instance.new("Motor6D")
+	armMotor.Name = "WeaponArmMotor"
+	armMotor.Part0 = torso
+	armMotor.Part1 = rightArm
+	armMotor.C0 = CFrame.new(2.1 * scale, 0.6 * scale, 0)
+	armMotor.C1 = CFrame.new(0, 1.2 * scale, 0)
+	armMotor.Parent = torso
+
+	local weaponBlade = makePart({
+		Name = "EnemyGreatsword",
+		Size = Vector3.new(0.35 * scale, 4.6 * scale, 0.75 * scale),
+		CFrame = rightArm.CFrame
+			* CFrame.new(0, -1.6 * scale, -2.1 * scale)
+			* CFrame.Angles(math.rad(-90), 0, 0),
+		Color = accentColor,
+		Material = Enum.Material.Neon,
+		Anchored = false,
+		CanCollide = false,
+		DetailTier = 1,
+		Parent = model,
+	})
+	weldParts(rightArm, weaponBlade)
+
 	if spec.IsBoss then
 		local halo = makePart({
 			Name = "BossCrownHalo",
 			Size = Vector3.new(0.4 * scale, 4.6 * scale, 4.6 * scale),
-			CFrame = CFrame.new(position + Vector3.new(0, 7.4 * scale, 1.3 * scale))
+			CFrame = CFrame.new(position + Vector3.new(0, 7.6 * scale, 1.3 * scale))
 				* CFrame.Angles(0, math.rad(90), 0),
 			Color = accentColor,
 			Material = Enum.Material.Neon,

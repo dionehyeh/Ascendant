@@ -62,14 +62,12 @@ local function spawnSkillVfx(spec: AbilitySpec, origin: Vector3, dir: Vector3)
 		sphere.Transparency = 0.25
 		sphere.Parent = Workspace
 
-		TweenService:Create(
-			sphere,
-			TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{
+		TweenService
+			:Create(sphere, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 				Size = Vector3.new(spec.WidthStuds, spec.WidthStuds * 0.45, spec.WidthStuds),
 				Transparency = 1,
-			}
-		):Play()
+			})
+			:Play()
 		task.delay(0.35, function()
 			sphere:Destroy()
 		end)

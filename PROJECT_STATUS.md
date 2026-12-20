@@ -1,6 +1,6 @@
 # Project Status
 
-**Current Phase:** Phases 5–8 Complete Vertical Slice (NTE Full-Body Procedural Animator, Afterimages, Cliffs/Waterfall, Housing, Abyssal Spire, Companion, Rift Events — Built)  
+**Current Phase:** Phases 5–8 Complete Vertical Slice (Articulated Enemies, Biome Atmosphere, Combat Stance, Talents, Sky-Ruins, Sanctuary Aura — Built)  
 **Target Budget:** ₹0  
 **Repository:** `https://github.com/dionehyeh/Ascendant.git`
 
@@ -32,8 +32,8 @@
 
 - **10-Iteration Feature Leap built on Linux** (`Ascendant.rbxl` ready to open and press Play).
 - **Implemented Systems (30x Expansion):**
-  - **NTE-Style Procedural Combat Animator:** Full-body `Motor6D.Transform` overrides (`Root` 360° spin on Step 2, aerial hop slam on Step 3, Heavy `[X]` overhead cleave, `[Z]` Guard pose), glowing Class Mantle, **translucent Dash/Skill Afterimages**, layered inner+outer anime slash ribbons & shockwave rings.
-  - **Living Canyon World:** Perimeter cliff walls, glowing Mana Waterfall, rotating rune rings & Waystone spires, **Player Sanctuary Housing Plot `[H]`** (Tier 1–3 upgradeable structures), **Abyssal Spire Endless Trial**, **Astral Wisp Companion `[U]`**, **Periodic Aether Rift World Events**, and **Titles** overhead crest (`TitleDefs`).
+  - **Articulated Enemies & Combat Polish:** Enemies have legs, arms, wielded glowing greatswords (`Motor6D` windup/slam/exposed poses), overhead `BillboardGui` HP/state bars; player has tapered `BladeTip`, battle-ready idle stance, combo chain counter, and screen-edge flash vignette on Parry/Counter/Hit.
+  - **World & Progression Depth:** Dynamic per-biome `AtmosphereController` (Frostfang glacial sky, Emberpeak volcanic haze, Sanctum astral night), **Sky-Ruins Floating Archipelago**, **Sanctuary Resting Heal Aura**, **Masterwork Crafting Roll**, **4-Node Talent Tree (`TalentDefs`, `[K]`)**, server-authoritative **Astral Wisp Companion**, `SchemaVersion = 5`.
   - **Core RPG:** 3 Races w/ Lv.4 Evolution, 5 Classes (9 skills), Smithing/Alchemy/Enchanting, Merchant Shop `[M]`, Atomic Trade `[Y]`, Guilds/Factions/Territory `[G]`, Opt-In Duel PvP, `Archon of Ash` & `Chrono Titan`, `SchemaVersion = 4`.
 - **Pending Live Playtest:** Reopen `Ascendant.rbxl` in Studio via Vinegar and hit **Play**.
 

@@ -13,6 +13,7 @@ local QuestDefs = require(Shared.Definitions.QuestDefs)
 local RaceDefs = require(Shared.Definitions.RaceDefs)
 local RecipeDefs = require(Shared.Definitions.RecipeDefs)
 local Remotes = require(Shared.Net.Remotes)
+local TalentDefs = require(Shared.Definitions.TalentDefs)
 local TitleDefs = require(Shared.Definitions.TitleDefs)
 
 local PartyGuildService = require(script.Parent.PartyGuildService)
@@ -32,6 +33,14 @@ local remotesRef: RemotesTable
 
 local function notify(player: Player, text: string)
 	remotesRef.NotifyToast:FireClient(player, text)
+end
+
+function ProgressionService.GetAvailableTalentPoints(profile: any): number
+	local spent = 0
+	for _, rank in profile.Talents do
+		spent += rank
+	end
+	return math.max(0, (profile.Level - 1) - spent)
 end
 
 local function updateOverheadCrest(player: Player, character: Model)
@@ -105,9 +114,15 @@ local function applyPlayerStats(player: Player, character: Model)
 		+ (if evolved and race.Id == "Drakkin" then 30 elseif evolved then 15 else 0)
 	local armorItem = if profile.EquippedArmor then ItemDefs[profile.EquippedArmor] else nil
 	local armorHp = if armorItem and armorItem.HealthBonus then armorItem.HealthBonus else 0
+	local shadowRank = profile.Talents.ShadowStep or 0
+	local arcaneRank = profile.Talents.ArcaneFlow or 0
 
 	player:SetAttribute("CooldownScale", cdScale)
 	player:SetAttribute("SpeedBonus", speedBonus)
+	player:SetAttribute("DashCooldownScale", math.max(0.72, 1 - shadowRank * 0.08))
+	player:SetAttribute("ExtraIframe", shadowRank * 0.05)
+	player:SetAttribute("MaxMana", CombatTuning.Mana.MaxMana + arcaneRank * 15)
+	player:SetAttribute("ManaRegen", CombatTuning.Mana.RegenPerSecond + arcaneRank * 2)
 
 	local hum = character:FindFirstChildOfClass("Humanoid")
 	if hum then
@@ -149,7 +164,7 @@ local function attachWeaponVisual(character: Model, itemId: string, enchantId: s
 
 	local guard = Instance.new("Part")
 	guard.Name = "Guard"
-	guard.Size = Vector3.new(1.0, 0.22, 0.4)
+	guard.Size = Vector3.new(1.05, 0.22, 0.4)
 	guard.Color = Color3.fromRGB(205, 175, 105)
 	guard.Material = Enum.Material.Metal
 	guard.CanCollide = false
@@ -162,21 +177,31 @@ local function attachWeaponVisual(character: Model, itemId: string, enchantId: s
 		else (item.BladeColor or Color3.fromRGB(200, 208, 220))
 	local blade = Instance.new("Part")
 	blade.Name = "Blade"
-	blade.Size = Vector3.new(0.28, 4.2, 0.1)
+	blade.Size = Vector3.new(0.26, 4.0, 0.1)
 	blade.Color = bladeColor
 	blade.Material = if enchant
 		then Enum.Material.Neon
 		else (item.BladeMaterial or Enum.Material.Metal)
 	blade.CanCollide = false
 	blade.Massless = true
-	blade.CFrame = handle.CFrame * CFrame.new(0, 2.65, 0)
+	blade.CFrame = handle.CFrame * CFrame.new(0, 2.55, 0)
 	blade.Parent = sword
+
+	local tip = Instance.new("WedgePart")
+	tip.Name = "BladeTip"
+	tip.Size = Vector3.new(0.1, 0.85, 0.26)
+	tip.Color = bladeColor
+	tip.Material = blade.Material
+	tip.CanCollide = false
+	tip.Massless = true
+	tip.CFrame = handle.CFrame * CFrame.new(0, 4.95, 0) * CFrame.Angles(0, math.rad(90), 0)
+	tip.Parent = sword
 
 	local baseAtt = Instance.new("Attachment")
 	baseAtt.Position = Vector3.new(0, -1.7, 0)
 	baseAtt.Parent = blade
 	local tipAtt = Instance.new("Attachment")
-	tipAtt.Position = Vector3.new(0, 2.0, 0)
+	tipAtt.Position = Vector3.new(0, 2.4, 0)
 	tipAtt.Parent = blade
 
 	local trail = Instance.new("Trail")
@@ -184,15 +209,15 @@ local function attachWeaponVisual(character: Model, itemId: string, enchantId: s
 	trail.Attachment0 = baseAtt
 	trail.Attachment1 = tipAtt
 	trail.Color = ColorSequence.new(bladeColor)
-	trail.Lifetime = 0.24
+	trail.Lifetime = 0.26
 	trail.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.08),
+		NumberSequenceKeypoint.new(0, 0.06),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	trail.Enabled = false
 	trail.Parent = blade
 
-	for _, part in { handle, guard, blade } do
+	for _, part in { handle, guard, blade, tip } do
 		local weld = Instance.new("WeldConstraint")
 		weld.Part0 = hand
 		weld.Part1 = part
@@ -321,7 +346,7 @@ function ProgressionService.GrantXP(player: Player, amount: number)
 		if player.Character then
 			applyPlayerStats(player, player.Character)
 		end
-		notify(player, "LEVEL UP! Level " .. tostring(profile.Level) .. " (+10 HP, +2 Power)")
+		notify(player, "LEVEL UP! Lv." .. tostring(profile.Level) .. " (+1 Talent Point in [K])")
 	end
 	PartyGuildService.GrantGuildXP(player, math.floor(amount * 0.5))
 	ProfileStoreService.Sync(player)
@@ -353,7 +378,16 @@ function ProgressionService.GetWeaponDamageBonus(player: Player): number
 	end
 	local item = ItemDefs[profile.EquippedWeapon]
 	local weaponBonus = if item then item.DamageBonus else 0
-	return weaponBonus + (profile.Level - 1) * 2
+	local keenMult = 1 + ((profile.Talents.KeenEdge or 0) * 0.08)
+	return math.floor(
+		((weaponBonus + profile.MasterworkBonus + (profile.Level - 1) * 2) * keenMult) + 0.5
+	)
+end
+
+function ProgressionService.GetCounterBonusScale(player: Player): number
+	local profile = ProfileStoreService.Get(player)
+	local rank = if profile then (profile.Talents.CounterMastery or 0) else 0
+	return 1 + rank * 0.15
 end
 
 function ProgressionService.GetSkillMasteryBonus(player: Player): number
@@ -438,6 +472,15 @@ function ProgressionService.BindWorldInteractables(outpost: Folder)
 								"Shadowstalker",
 								"Attuned to Emberpeak Shadow Altar"
 							)
+						elseif landmarkId == "SkyRelicAltar" then
+							profile.Aurels += 80
+							profile.Inventory.AstralShard = (profile.Inventory.AstralShard or 0) + 2
+							notify(
+								player,
+								"Claimed Sky-Ruins Relic! (+110 XP, +80A, +2 Astral Shards)"
+							)
+							ProgressionService.GrantXP(player, 110)
+							return
 						end
 						notify(player, "Landmark Discovered: " .. landmarkId .. " (+55 XP)")
 						advanceQuest(player, "Discover", landmarkId, 1)
@@ -466,7 +509,7 @@ function ProgressionService.BindWorldInteractables(outpost: Folder)
 				elseif kind == "NpcSmith" then
 					notify(
 						player,
-						'Master Kaelen: "Hold [Z] to Parry, [X] Heavy Break, [U] Toggle Companion Wisp!"'
+						'Master Kaelen: "Climb the Sky-Ruins steps east of the Shrine or spend Talent Points in [K]!"'
 					)
 				elseif kind == "NpcMerchant" then
 					remotesRef.NotifyToast:FireClient(player, "OPEN_SHOP")
@@ -521,6 +564,33 @@ end
 
 function ProgressionService.Init(remotes: RemotesTable)
 	remotesRef = remotes
+
+	-- Sanctuary resting regeneration aura
+	task.spawn(function()
+		while true do
+			task.wait(1.0)
+			for _, player in Players:GetPlayers() do
+				local profile = ProfileStoreService.Get(player)
+				local char = player.Character
+				local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
+				local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
+				if
+					profile
+					and char
+					and hum
+					and hum.Health > 0
+					and root
+					and root:IsA("BasePart")
+				then
+					local distToHearth = (root.Position - Vector3.new(-24, 1.6, 58)).Magnitude
+					if distToHearth <= 15 then
+						local heal = 4 * profile.HousingTier
+						hum.Health = math.min(hum.MaxHealth, hum.Health + heal)
+					end
+				end
+			end
+		end
+	end)
 
 	Players.PlayerAdded:Connect(function(player: Player)
 		local profile = ProfileStoreService.Load(player)
@@ -632,6 +702,34 @@ function ProgressionService.Init(remotes: RemotesTable)
 		ProfileStoreService.Sync(player)
 	end)
 
+	remotes.UpgradeTalent.OnServerEvent:Connect(function(player: Player, talentId: unknown)
+		if typeof(talentId) ~= "string" then
+			return
+		end
+		local profile = ProfileStoreService.Get(player)
+		local spec = TalentDefs.ById[talentId]
+		if not profile or not spec then
+			return
+		end
+		if ProgressionService.GetAvailableTalentPoints(profile) < 1 then
+			notify(player, "No Talent Points available (gain 1 per Level Up).")
+			return
+		end
+		local cur = profile.Talents[talentId] or 0
+		if cur >= spec.MaxRank then
+			return
+		end
+		profile.Talents[talentId] = cur + 1
+		if player.Character then
+			applyPlayerStats(player, player.Character)
+		end
+		notify(
+			player,
+			string.format("Talent Upgraded: %s Rank %d/%d", spec.Name, cur + 1, spec.MaxRank)
+		)
+		ProfileStoreService.Sync(player)
+	end)
+
 	remotes.ToggleCompanion.OnServerEvent:Connect(function(player: Player)
 		local profile = ProfileStoreService.Get(player)
 		if not profile then
@@ -729,8 +827,14 @@ function ProgressionService.Init(remotes: RemotesTable)
 		end
 
 		local resultItem = ItemDefs[recipe.ResultItemId]
+		local masterworkText = ""
 		if resultItem.Kind == "Weapon" then
 			profile.EquippedWeapon = recipe.ResultItemId
+			local rollChance = math.min(0.65, 0.2 + (profile.SmithingLevel - 1) * 0.1)
+			if math.random() <= rollChance then
+				profile.MasterworkBonus = math.max(profile.MasterworkBonus, 4)
+				masterworkText = " [MASTERWORK +4 PWR!]"
+			end
 			if player.Character then
 				attachWeaponVisual(player.Character, profile.EquippedWeapon, profile.WeaponEnchant)
 			end
@@ -744,7 +848,10 @@ function ProgressionService.Init(remotes: RemotesTable)
 			unlockClass(player, "AstralSovereign", "Forged the Astral Edge")
 		end
 
-		notify(player, string.format("Crafted: %s x%d", resultItem.Name, recipe.ResultCount))
+		notify(
+			player,
+			string.format("Crafted: %s x%d%s", resultItem.Name, recipe.ResultCount, masterworkText)
+		)
 		advanceQuest(player, "Craft", recipe.ResultItemId, 1)
 		ProfileStoreService.Sync(player)
 	end)
@@ -836,11 +943,9 @@ function ProgressionService.Init(remotes: RemotesTable)
 			notify(player, string.format("%s (+%d HP)", item.Name, item.HealAmount))
 		end
 		if item.ManaAmount then
+			local maxMana = (player:GetAttribute("MaxMana") :: number?) or CombatTuning.Mana.MaxMana
 			local curMana = (char:GetAttribute("Mana") :: number?) or 0
-			char:SetAttribute(
-				"Mana",
-				math.min(CombatTuning.Mana.MaxMana, curMana + item.ManaAmount)
-			)
+			char:SetAttribute("Mana", math.min(maxMana, curMana + item.ManaAmount))
 			notify(player, string.format("%s (+%d Mana)", item.Name, item.ManaAmount))
 		end
 		if item.FurySeconds then

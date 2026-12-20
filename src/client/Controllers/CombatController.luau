@@ -25,8 +25,17 @@ local comboStep = 0
 local lastAttackAt = 0
 local nextAttackAt = 0
 local nextHeavyAt = 0
+local hitChainCount = 0
+local hitChainExpiresAt = 0
+local flashListeners: { (Color3) -> () } = {}
 
 local SLASH_ANGLES_DEG = { 32, -8, 90, 90 }
+
+local function emitFlash(color: Color3)
+	for _, cb in flashListeners do
+		cb(color)
+	end
+end
 
 local function spawnSlashArc(origin: Vector3, dir: Vector3, stepIndex: number)
 	local isHeavy = stepIndex == 4
@@ -245,6 +254,17 @@ function CombatController.GetHeavyCooldownRemaining(): number
 	return math.max(0, nextHeavyAt - os.clock())
 end
 
+function CombatController.GetComboChain(): number
+	if os.clock() > hitChainExpiresAt then
+		hitChainCount = 0
+	end
+	return hitChainCount
+end
+
+function CombatController.OnScreenFlash(cb: (Color3) -> ())
+	table.insert(flashListeners, cb)
+end
+
 function CombatController.Init(remotes: RemotesTable)
 	remotesRef = remotes
 
@@ -263,8 +283,14 @@ function CombatController.Init(remotes: RemotesTable)
 	)
 
 	remotes.HitFeedback.OnClientEvent:Connect(function(pos: Vector3, damage: number, tag: string)
+		if tag == "Counter" or tag == "Hit" then
+			hitChainCount += 1
+			hitChainExpiresAt = os.clock() + 3.2
+		end
+
 		if tag == "Counter" then
 			CameraController.AddFovPulse(5)
+			emitFlash(Color3.fromRGB(72, 232, 255))
 			VfxDirector.SpawnShockwaveRing(pos, Color3.fromRGB(90, 240, 255), 14, 0.3)
 			spawnCallout(
 				pos,
@@ -274,6 +300,7 @@ function CombatController.Init(remotes: RemotesTable)
 			)
 		elseif tag == "Parried" then
 			CameraController.AddFovPulse(7)
+			emitFlash(Color3.fromRGB(255, 224, 96))
 			VfxDirector.SpawnShockwaveRing(pos, Color3.fromRGB(255, 224, 96), 16, 0.32)
 			spawnCallout(pos, "PERFECT PARRY!", Color3.fromRGB(255, 224, 96), 0.7)
 		elseif tag == "Guarded" then
@@ -290,6 +317,7 @@ function CombatController.Init(remotes: RemotesTable)
 		elseif tag == "Frost" then
 			spawnCallout(pos, "FROSTBITE!", Color3.fromRGB(130, 232, 255), 0)
 		elseif tag == "PlayerHit" then
+			emitFlash(Color3.fromRGB(255, 70, 62))
 			spawnCallout(pos, string.format("-%d", damage), Color3.fromRGB(255, 92, 82), 0.55)
 		else
 			spawnCallout(pos, string.format("-%d", damage), Color3.fromRGB(240, 245, 255), 0.35)

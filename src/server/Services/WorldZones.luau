@@ -71,7 +71,6 @@ end
 function WorldZones.BuildCanyonCliffs(root: Folder)
 	local makePart = WorldArtHelper.MakePart
 
-	-- Perimeter stepped cliff walls so world sits inside a fantasy valley basin
 	local cliffWalls = {
 		{
 			pos = Vector3.new(0, 14, 142),
@@ -111,7 +110,6 @@ function WorldZones.BuildCanyonCliffs(root: Folder)
 		})
 	end
 
-	-- Western Mana Waterfall pouring from cliff into ManaStream
 	makePart({
 		Name = "ManaWaterfallCliff",
 		Size = Vector3.new(14, 28, 22),
@@ -241,7 +239,6 @@ function WorldZones.BuildTownAndBridge(root: Folder)
 		InteractKind = "NpcMerchant",
 	})
 
-	-- Forge, Alchemy & Enchant Courtyard
 	makePart({
 		Name = "ForgePad",
 		Size = Vector3.new(26, 0.8, 22),
@@ -303,7 +300,6 @@ function WorldZones.BuildTownAndBridge(root: Folder)
 	})
 	WorldArtHelper.AddLight(enchantAltar, Color3.fromRGB(185, 112, 255), 20, 1.4)
 
-	-- Personal Sanctuary Housing Plot (South-West)
 	makePart({
 		Name = "HousingPlotBase",
 		Size = Vector3.new(20, 0.8, 18),
@@ -404,7 +400,50 @@ function WorldZones.BuildShrineAndSanctum(root: Folder)
 
 	buildTerritoryBanner(root, Vector3.new(22, 1, -40), "ShrineBastion", "Shrine Bastion")
 
-	-- Shattered Sanctum Portal
+	-- Sky-Ruins Floating Archipelago ascending above East Shrine
+	local skySteps = {
+		Vector3.new(34, 5, -48),
+		Vector3.new(42, 11, -56),
+		Vector3.new(48, 18, -66),
+		Vector3.new(42, 25, -76),
+		Vector3.new(32, 32, -84),
+	}
+	for i, pos in skySteps do
+		makePart({
+			Name = "SkyArchStep_" .. tostring(i),
+			Size = Vector3.new(9, 1.2, 9),
+			CFrame = CFrame.new(pos),
+			Color = Color3.fromRGB(145, 162, 188),
+			Material = Enum.Material.Slate,
+			DetailTier = 1,
+			Parent = root,
+		})
+	end
+	makePart({
+		Name = "SkySanctuaryIsland",
+		Size = Vector3.new(22, 2, 22),
+		CFrame = CFrame.new(22, 37, -92),
+		Color = Color3.fromRGB(122, 134, 158),
+		Material = Enum.Material.Slate,
+		DetailTier = 1,
+		Parent = root,
+	})
+	local skyAltar = makePart({
+		Name = "SkyRelicAltar",
+		Size = Vector3.new(3.2, 6.0, 3.2),
+		CFrame = CFrame.new(22, 41, -92),
+		Color = Color3.fromRGB(255, 220, 105),
+		Material = Enum.Material.Neon,
+		DetailTier = 1,
+		Parent = root,
+	})
+	skyAltar:SetAttribute("AnimatedSpin", true)
+	WorldArtHelper.AddLight(skyAltar, Color3.fromRGB(255, 220, 105), 28, 1.7)
+	attachPrompt(skyAltar, "Claim Sky Relic", "Celestial Sky-Ruins Altar (+110 XP, +80A)", {
+		InteractKind = "Landmark",
+		LandmarkId = "SkyRelicAltar",
+	})
+
 	local enterPortal = makePart({
 		Name = "SanctumEnterPortal",
 		Size = Vector3.new(8.5, 13, 1.8),
@@ -423,7 +462,6 @@ function WorldZones.BuildShrineAndSanctum(root: Folder)
 		ArrivalMessage = "Entered Shattered Sanctum — Challenge the Archon of Ash!",
 	})
 
-	-- Abyssal Spire Endless Tower Portal (West of Obelisk)
 	local spirePortal = makePart({
 		Name = "AbyssalSpirePortal",
 		Size = Vector3.new(7.5, 12, 1.8),
@@ -440,7 +478,6 @@ function WorldZones.BuildShrineAndSanctum(root: Folder)
 		InteractKind = "OpenSpire",
 	})
 
-	-- Elevated Shattered Sanctum Boss Arena (Y = 80, Z = -210)
 	makePart({
 		Name = "SanctumArenaFloor",
 		Size = Vector3.new(94, 4, 94),
@@ -473,7 +510,6 @@ function WorldZones.BuildShrineAndSanctum(root: Folder)
 		ArrivalMessage = "Returned to Verdant Outpost.",
 	})
 
-	-- Abyssal Spire Arena (Y = 140, Z = -210)
 	makePart({
 		Name = "SpireArenaFloor",
 		Size = Vector3.new(84, 4, 84),
@@ -505,7 +541,6 @@ function WorldZones.BuildFrostEmberAndColosseum(root: Folder)
 	local makePart = WorldArtHelper.MakePart
 	local attachPrompt = WorldArtHelper.AttachPrompt
 
-	-- Frostfang Ridge (East)
 	makePart({
 		Name = "FrostBridge",
 		Size = Vector3.new(44, 1.5, 14),
@@ -546,7 +581,6 @@ function WorldZones.BuildFrostEmberAndColosseum(root: Folder)
 		WorldArtHelper.BuildRuinPillar(root, Vector3.new(210 + ox, 1, -80), 12, 2)
 	end
 
-	-- Emberpeak Caldera (West)
 	makePart({
 		Name = "EmberBridge",
 		Size = Vector3.new(44, 1.5, 14),
@@ -597,7 +631,6 @@ function WorldZones.BuildFrostEmberAndColosseum(root: Folder)
 		Color3.fromRGB(255, 128, 58)
 	)
 
-	-- Opt-In PvP Duel Colosseum
 	makePart({
 		Name = "ColosseumFloor",
 		Size = Vector3.new(54, 1.2, 54),
