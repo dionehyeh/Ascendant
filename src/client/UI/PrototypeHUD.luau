@@ -8,12 +8,18 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AbilityDefs = require(Shared.Definitions.AbilityDefs)
+local CombatTuning = require(Shared.Config.CombatTuning)
+local Remotes = require(Shared.Net.Remotes)
 
 local AbilityController = require(script.Parent.Parent.Controllers.AbilityController)
 local CameraController = require(script.Parent.Parent.Controllers.CameraController)
 local CombatController = require(script.Parent.Parent.Controllers.CombatController)
 local GraphicsController = require(script.Parent.Parent.Controllers.GraphicsController)
 local MovementController = require(script.Parent.Parent.Controllers.MovementController)
+local ProfileClientState = require(script.Parent.Parent.Controllers.ProfileClientState)
+local PanelsUI = require(script.Parent.PanelsUI)
+
+type RemotesTable = Remotes.RemotesTable
 
 local PrototypeHUD = {}
 
@@ -56,7 +62,34 @@ local function createBar(
 	return bg, fill, label
 end
 
-function PrototypeHUD.Init()
+local function findActiveEnemyDisplay(playerPos: Vector3?): Model?
+	local locked = CameraController.GetLockedTarget()
+	if locked then
+		return locked
+	end
+	local outpost = Workspace:FindFirstChild("VerdantOutpost")
+	if not outpost or not playerPos then
+		return nil
+	end
+	local best: Model? = nil
+	local bestDist = 42
+	for _, child in outpost:GetChildren() do
+		if
+			child:IsA("Model")
+			and child:GetAttribute("CombatTarget") == true
+			and child.PrimaryPart
+		then
+			local d = (child.PrimaryPart.Position - playerPos).Magnitude
+			if d < bestDist then
+				bestDist = d
+				best = child
+			end
+		end
+	end
+	return best
+end
+
+function PrototypeHUD.Init(remotes: RemotesTable)
 	local localPlayer = Players.LocalPlayer
 	local playerGui = localPlayer:WaitForChild("PlayerGui") :: PlayerGui
 	local screen = Instance.new("ScreenGui")
@@ -65,9 +98,11 @@ function PrototypeHUD.Init()
 	screen.IgnoreGuiInset = true
 	screen.Parent = playerGui
 
+	PanelsUI.Init(screen, remotes)
+
 	-- Top-left phase badge + controls legend
 	local badge = Instance.new("Frame")
-	badge.Size = UDim2.fromOffset(410, 56)
+	badge.Size = UDim2.fromOffset(420, 56)
 	badge.Position = UDim2.fromOffset(16, 16)
 	badge.BackgroundColor3 = Color3.fromRGB(16, 20, 28)
 	badge.BackgroundTransparency = 0.2
@@ -84,19 +119,25 @@ function PrototypeHUD.Init()
 	badgeText.TextColor3 = Color3.fromRGB(228, 236, 246)
 	badgeText.TextWrapped = true
 	badgeText.Text =
-		"PHASE 2 COMBAT · Verdant Outpost [TEMP_GREYBOX]\nLMB Combo · Shift Dodge (i-frames) · Q Astral Wave · Tab/MMB Lock"
+		"VERDANT OUTPOST · Phase 3-4 Slice\nLMB Combo · Shift Dodge · Q Astral Wave · F Lock · E Interact"
 	badgeText.Parent = badge
 
-	-- Top-center Warden target bar + state banner
+	-- Top-center target bar
 	local enemyBg, enemyFill, enemyLabel = createBar(
 		screen,
-		UDim2.new(0.5, -150, 0, 18),
-		UDim2.fromOffset(300, 26),
+		UDim2.new(0.5, -155, 0, 16),
+		UDim2.fromOffset(310, 26),
 		Color3.fromRGB(210, 72, 68)
 	)
 	enemyBg.Visible = false
 
-	-- Bottom-left Player HP + Dash bars
+	-- Bottom-left Level/XP + Player HP + Dash bars
+	local _, xpFill, xpLabel = createBar(
+		screen,
+		UDim2.new(0, 16, 1, -92),
+		UDim2.fromOffset(220, 20),
+		Color3.fromRGB(130, 118, 245)
+	)
 	local _, hpFill, hpLabel = createBar(
 		screen,
 		UDim2.new(0, 16, 1, -64),
@@ -151,7 +192,7 @@ function PrototypeHUD.Init()
 
 	-- Bottom-center Ability & Lock bar
 	local abilityFrame = Instance.new("Frame")
-	abilityFrame.Size = UDim2.fromOffset(244, 56)
+	abilityFrame.Size = UDim2.fromOffset(258, 56)
 	abilityFrame.AnchorPoint = Vector2.new(0.5, 1)
 	abilityFrame.Position = UDim2.new(0.5, 0, 1, -20)
 	abilityFrame.BackgroundColor3 = Color3.fromRGB(16, 20, 28)
@@ -160,13 +201,13 @@ function PrototypeHUD.Init()
 	addCorner(abilityFrame, 10)
 
 	local lockButton = Instance.new("TextButton")
-	lockButton.Size = UDim2.fromOffset(58, 48)
+	lockButton.Size = UDim2.fromOffset(66, 48)
 	lockButton.Position = UDim2.fromOffset(4, 4)
 	lockButton.BackgroundColor3 = Color3.fromRGB(34, 42, 56)
 	lockButton.Font = Enum.Font.GothamBold
 	lockButton.TextSize = 12
 	lockButton.TextColor3 = Color3.fromRGB(205, 225, 245)
-	lockButton.Text = "Lock"
+	lockButton.Text = "Lock [F]"
 	lockButton.Parent = abilityFrame
 	addCorner(lockButton, 8)
 
@@ -175,11 +216,11 @@ function PrototypeHUD.Init()
 	end)
 
 	local castButton = Instance.new("TextButton")
-	castButton.Size = UDim2.new(1, -110, 1, -8)
-	castButton.Position = UDim2.fromOffset(66, 4)
+	castButton.Size = UDim2.new(1, -118, 1, -8)
+	castButton.Position = UDim2.fromOffset(74, 4)
 	castButton.BackgroundColor3 = Color3.fromRGB(28, 72, 98)
 	castButton.Font = Enum.Font.GothamBold
-	castButton.TextSize = 13
+	castButton.TextSize = 12
 	castButton.TextColor3 = Color3.fromRGB(235, 248, 255)
 	castButton.Text = "Astral Wave [Q]"
 	castButton.Parent = abilityFrame
@@ -200,10 +241,9 @@ function PrototypeHUD.Init()
 	infoButton.Parent = abilityFrame
 	addCorner(infoButton, 8)
 
-	-- Toggleable Ability Info Card (Blueprint Sec 12)
 	local spec = AbilityDefs.AstralWave
 	local infoCard = Instance.new("Frame")
-	infoCard.Size = UDim2.fromOffset(330, 145)
+	infoCard.Size = UDim2.fromOffset(340, 150)
 	infoCard.AnchorPoint = Vector2.new(0.5, 1)
 	infoCard.Position = UDim2.new(0.5, 0, 1, -86)
 	infoCard.BackgroundColor3 = Color3.fromRGB(14, 18, 26)
@@ -223,7 +263,7 @@ function PrototypeHUD.Init()
 	infoText.TextSize = 12
 	infoText.TextColor3 = Color3.fromRGB(220, 232, 245)
 	infoText.Text = string.format(
-		"%s (CD: %.1fs | Range: %d | Dmg: %d | Counter: 1.5x)\n%s\nTip: Dodge Warden red slam to open a 1.4s cyan EXPOSED window.\nLimitation: %s",
+		"%s (CD: %.1fs | Range: %d | Base: %d | Counter: 1.5x)\n%s\nMastery: Landing hits levels Astral Mastery (+4 dmg/rank).\nLimitation: %s",
 		spec.DisplayName,
 		spec.CooldownSeconds,
 		spec.RangeStuds,
@@ -237,7 +277,6 @@ function PrototypeHUD.Init()
 		infoCard.Visible = not infoCard.Visible
 	end)
 
-	-- Touch controls for mobile testing
 	if UserInputService.TouchEnabled then
 		local atkBtn = Instance.new("TextButton")
 		atkBtn.Size = UDim2.fromOffset(88, 88)
@@ -280,8 +319,16 @@ function PrototypeHUD.Init()
 			refreshQualityText()
 		end
 
+		local profile = ProfileClientState.GetProfile()
+		if profile then
+			local reqXp = CombatTuning.Progression.XpForNextLevel(profile.Level)
+			xpFill.Size = UDim2.fromScale(math.clamp(profile.XP / reqXp, 0, 1), 1)
+			xpLabel.Text = string.format("Lv.%d · XP %d/%d", profile.Level, profile.XP, reqXp)
+		end
+
 		local char = localPlayer.Character
 		local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
+		local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
 		if hum then
 			local hpRatio = math.clamp(hum.Health / math.max(1, hum.MaxHealth), 0, 1)
 			hpFill.Size = UDim2.fromScale(hpRatio, 1)
@@ -290,18 +337,18 @@ function PrototypeHUD.Init()
 		end
 
 		local dashRem = MovementController.GetDashCooldownRemaining()
-		local dashRatio = math.clamp(1 - dashRem, 0, 1)
-		dashFill.Size = UDim2.fromScale(dashRatio, 1)
+		dashFill.Size = UDim2.fromScale(math.clamp(1 - dashRem, 0, 1), 1)
 		dashLabel.Text = if dashRem > 0
 			then string.format("Dodge %.1fs", dashRem)
 			else "Dodge Ready [Shift]"
 
+		local rankLabel = if profile then (" R" .. tostring(profile.AstralMasteryRank)) else ""
 		local rem = AbilityController.GetCooldownRemaining()
 		if rem > 0 then
-			castButton.Text = string.format("Astral Wave (%.1fs)", rem)
+			castButton.Text = string.format("Astral%s (%.1fs)", rankLabel, rem)
 			castButton.BackgroundColor3 = Color3.fromRGB(36, 42, 52)
 		else
-			castButton.Text = "Astral Wave [Q]"
+			castButton.Text = string.format("Astral Wave%s [Q]", rankLabel)
 			castButton.BackgroundColor3 = Color3.fromRGB(28, 72, 98)
 		end
 
@@ -309,34 +356,36 @@ function PrototypeHUD.Init()
 		lockButton.BackgroundColor3 = if locked
 			then Color3.fromRGB(45, 130, 168)
 			else Color3.fromRGB(34, 42, 56)
-		lockButton.Text = if locked then "Locked" else "Lock"
+		lockButton.Text = if locked then "Locked [F]" else "Lock [F]"
 
-		local outpost = Workspace:FindFirstChild("VerdantOutpost")
-		local warden = if outpost
-			then outpost:FindFirstChild("WardenConstruct_TEMP_GREYBOX")
-			else nil
-		if warden and warden:IsA("Model") then
-			local wHum = warden:FindFirstChildOfClass("Humanoid")
-			if wHum then
+		local playerPos = if root and root:IsA("BasePart") then root.Position else nil
+		local displayTarget = findActiveEnemyDisplay(playerPos)
+		if displayTarget then
+			local eHum = displayTarget:FindFirstChildOfClass("Humanoid")
+			if eHum then
 				enemyBg.Visible = true
-				local wRatio = math.clamp(wHum.Health / math.max(1, wHum.MaxHealth), 0, 1)
-				enemyFill.Size = UDim2.fromScale(wRatio, 1)
-				local state = (warden:GetAttribute("EnemyState") :: string?) or "Idle"
+				enemyFill.Size =
+					UDim2.fromScale(math.clamp(eHum.Health / math.max(1, eHum.MaxHealth), 0, 1), 1)
+				local state = (displayTarget:GetAttribute("EnemyState") :: string?) or "Idle"
+				local arch = (displayTarget:GetAttribute("ArchetypeId") :: string?) or "Enemy"
 				if state == "Windup" then
 					enemyFill.BackgroundColor3 = Color3.fromRGB(255, 62, 46)
-					enemyLabel.Text = "Warden · WINDUP (DODGE!)"
+					enemyLabel.Text = arch .. " · WINDUP (DODGE!)"
 				elseif state == "Exposed" then
 					enemyFill.BackgroundColor3 = Color3.fromRGB(72, 232, 255)
-					enemyLabel.Text = "Warden · EXPOSED (COUNTER 1.5x!)"
+					enemyLabel.Text = arch .. " · EXPOSED (COUNTER 1.5x!)"
 				else
 					enemyFill.BackgroundColor3 = Color3.fromRGB(210, 72, 68)
 					enemyLabel.Text = string.format(
-						"Warden %d / %d",
-						math.ceil(wHum.Health),
-						math.floor(wHum.MaxHealth)
+						"%s %d / %d",
+						arch,
+						math.ceil(eHum.Health),
+						math.floor(eHum.MaxHealth)
 					)
 				end
 			end
+		else
+			enemyBg.Visible = false
 		end
 	end)
 end

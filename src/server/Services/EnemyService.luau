@@ -4,12 +4,14 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local CombatTuning = require(Shared.Config.CombatTuning)
 local GameTypes = require(Shared.Types.GameTypes)
 local Remotes = require(Shared.Net.Remotes)
 
 local CombatService = require(script.Parent.CombatService)
+local PartyService = require(script.Parent.PartyService)
+local ProgressionService = require(script.Parent.ProgressionService)
 
+type EnemyArchetypeSpec = GameTypes.EnemyArchetypeSpec
 type EnemyState = GameTypes.EnemyState
 type RemotesTable = Remotes.RemotesTable
 
@@ -54,8 +56,7 @@ local function findNearestPlayer(pos: Vector3, maxRange: number): (Player?, Base
 	return bestPlayer, bestRoot
 end
 
-local function resolveSlamDamage(remotes: RemotesTable, origin: Vector3)
-	local cfg = CombatTuning.Enemy
+local function resolveStrikeDamage(remotes: RemotesTable, origin: Vector3, spec: EnemyArchetypeSpec)
 	for _, player in Players:GetPlayers() do
 		local char = player.Character
 		local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
@@ -63,15 +64,15 @@ local function resolveSlamDamage(remotes: RemotesTable, origin: Vector3)
 		if hum and hum.Health > 0 and root and root:IsA("BasePart") then
 			local flatDist =
 				Vector3.new(root.Position.X - origin.X, 0, root.Position.Z - origin.Z).Magnitude
-			if flatDist <= cfg.SlamRadius then
+			if flatDist <= spec.SlamRadius then
 				if CombatService.IsPlayerInvulnerable(player) then
 					remotes.HitFeedback:FireClient(player, root.Position, 0, "Dodged")
 				else
-					hum:TakeDamage(cfg.SlamDamage)
+					hum:TakeDamage(spec.SlamDamage)
 					remotes.HitFeedback:FireClient(
 						player,
 						root.Position,
-						cfg.SlamDamage,
+						spec.SlamDamage,
 						"PlayerHit"
 					)
 				end
@@ -80,32 +81,42 @@ local function resolveSlamDamage(remotes: RemotesTable, origin: Vector3)
 	end
 end
 
-function EnemyService.StartWarden(warden: Model, remotes: RemotesTable)
-	local humanoid = warden:FindFirstChildOfClass("Humanoid")
-	local root = warden.PrimaryPart
+function EnemyService.StartEnemy(model: Model, spec: EnemyArchetypeSpec, remotes: RemotesTable)
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	local root = model.PrimaryPart
 	if not humanoid or not root then
 		return
 	end
 
-	local homePos = (warden:GetAttribute("HomePosition") :: Vector3?) or root.Position
-	local cfg = CombatTuning.Enemy
+	local homePos = (model:GetAttribute("HomePosition") :: Vector3?) or root.Position
 
 	task.spawn(function()
-		while warden.Parent do
+		while model.Parent do
 			if humanoid.Health <= 0 then
-				setVisualState(warden, "Recovery")
-				task.wait(2.5)
-				if warden.Parent then
+				setVisualState(model, "Recovery")
+				local contributors = CombatService.ConsumeContributors(model)
+				local recipients = PartyService.GetCreditRecipients(contributors)
+				if #recipients > 0 then
+					ProgressionService.RecordEnemyDefeat(
+						recipients,
+						spec.Id,
+						spec.RewardXP,
+						spec.DropItemId
+					)
+				end
+
+				task.wait(4.0)
+				if model.Parent then
 					humanoid.Health = humanoid.MaxHealth
 					root.CFrame = CFrame.new(homePos)
-					setVisualState(warden, "Idle")
+					setVisualState(model, "Idle")
 				end
 				continue
 			end
 
-			local _, targetRoot = findNearestPlayer(root.Position, cfg.AggroRange)
+			local _, targetRoot = findNearestPlayer(root.Position, spec.AggroRange)
 			if not targetRoot then
-				setVisualState(warden, "Idle")
+				setVisualState(model, "Idle")
 				if (root.Position - homePos).Magnitude > 3 then
 					humanoid:MoveTo(homePos)
 				end
@@ -114,53 +125,60 @@ function EnemyService.StartWarden(warden: Model, remotes: RemotesTable)
 			end
 
 			local dist = (targetRoot.Position - root.Position).Magnitude
-			if dist > cfg.SlamRadius * 0.72 then
+			if dist > spec.AttackRange then
 				humanoid:MoveTo(targetRoot.Position)
-				task.wait(0.25)
+				task.wait(0.22)
 				continue
 			end
 
-			-- Stop and begin 0.75s telegraphed windup
+			-- Telegraph windup
 			humanoid:MoveTo(root.Position)
-			setVisualState(warden, "Windup")
-			local groundOrigin = Vector3.new(root.Position.X, 1.05, root.Position.Z)
+			setVisualState(model, "Windup")
+			local targetPos = targetRoot.Position
+			local strikeOrigin = if spec.AttackMode == "Lunge"
+				then Vector3.new(targetPos.X, 1.05, targetPos.Z)
+				else Vector3.new(root.Position.X, 1.05, root.Position.Z)
+
 			remotes.EnemyTelegraph:FireAllClients(
 				"Windup",
-				groundOrigin,
-				cfg.SlamRadius,
-				cfg.WindupSeconds
+				strikeOrigin,
+				spec.SlamRadius,
+				spec.WindupSeconds
 			)
-			task.wait(cfg.WindupSeconds)
+			task.wait(spec.WindupSeconds)
 
-			if humanoid.Health <= 0 or not warden.Parent then
+			if humanoid.Health <= 0 or not model.Parent then
 				continue
 			end
 
-			setVisualState(warden, "Strike")
-			remotes.EnemyTelegraph:FireAllClients("Strike", groundOrigin, cfg.SlamRadius, 0.25)
-			resolveSlamDamage(remotes, root.Position)
+			setVisualState(model, "Strike")
+			if spec.AttackMode == "Lunge" then
+				local flatTarget = Vector3.new(strikeOrigin.X, root.Position.Y, strikeOrigin.Z)
+				root.CFrame = CFrame.lookAt(flatTarget, flatTarget + root.CFrame.LookVector)
+			end
+			remotes.EnemyTelegraph:FireAllClients("Strike", strikeOrigin, spec.SlamRadius, 0.25)
+			resolveStrikeDamage(remotes, strikeOrigin, spec)
 			task.wait(0.18)
 
-			if humanoid.Health <= 0 or not warden.Parent then
+			if humanoid.Health <= 0 or not model.Parent then
 				continue
 			end
 
-			-- Clear 1.4s counterattack opening
-			setVisualState(warden, "Exposed")
+			setVisualState(model, "Exposed")
 			remotes.EnemyTelegraph:FireAllClients(
 				"Exposed",
-				groundOrigin,
-				cfg.SlamRadius,
-				cfg.ExposedSeconds
+				Vector3.new(root.Position.X, 1.05, root.Position.Z),
+				spec.SlamRadius,
+				spec.ExposedSeconds
 			)
-			task.wait(cfg.ExposedSeconds)
+			task.wait(spec.ExposedSeconds)
 
-			if humanoid.Health <= 0 or not warden.Parent then
+			if humanoid.Health <= 0 or not model.Parent then
 				continue
 			end
 
-			setVisualState(warden, "Recovery")
-			task.wait(cfg.RecoverySeconds)
+			setVisualState(model, "Recovery")
+			task.wait(spec.RecoverySeconds)
 		end
 	end)
 end

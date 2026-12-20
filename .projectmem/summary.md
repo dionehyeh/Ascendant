@@ -12,6 +12,7 @@ ASCENDANT: Realms of Eternity — multiplayer anime-inspired fantasy RPG built o
 - Phase 0 restart on dionehyeh/Ascendant.git with zero gameplay code until engine approval (TECHNICAL_DECISIONS.md)
 - Recommend Roblox (Luau + Rojo) as primary candidate for 0-budget multiplayer hosting, with Godot 4 as native-Linux alternative; awaiting developer approval (ENGINE_COMPARISON.md)
 - Approved Roblox (Luau + Rojo + Git) as target engine; Linux dev (Zed + Rojo) and Windows Studio testing (TD-003)
+- Linux-only dev and Studio testing via Flatpak Vinegar + Rojo; dropped Windows drive sync (TD-006)
 
 ## Notes
 - gotcha: Stock Proton/Wine fails for Roblox Studio on Linux; use Vinegar (custom Wine wrapper) if Roblox is approved (ENGINE_COMPARISON.md)
@@ -22,27 +23,28 @@ ASCENDANT: Realms of Eternity — multiplayer anime-inspired fantasy RPG built o
 - Installed Flatpak Vinegar (org.vinegarhq.Vinegar 1.9.4) on Linux; added user desktop entry for Rofi drun
 - Phase 2 Combat Prototype built: 3-hit light combo, server i-frames dodge with recovery cancel, soft target lock, WardenConstruct telegraphed slam + 1.4s Exposed counter window, HUD bars; selene 0 errors/warnings, rojo build ok (25.6K)
 - New feature: feat(phase2): add 3-hit combo, dodge i-frames, and telegraphed Warden counter loop [src/client/Bootstrap.client.luau]
+- Built Phase 3-4 Vertical Slice: versioned ProfileStoreService (schemaVersion=1), ProgressionService (Level/XP, Astral Mastery, Ore/Shard gather, Aetherforge Smithing, visible welded blades, Obelisk discovery, NPC Kaelen, Quests), PartyService shared credit, unified EnemyService (Warden Slam +...
 
 ## Key files
 - `ENGINE_COMPARISON.md`
 - `PROJECT_STATUS.md`
 - `TECHNICAL_DECISIONS.md`
-- `src/client/Bootstrap.client.luau`
 - `src/client/Controllers/CameraController.luau`
+- `src/client/Bootstrap.client.luau`
 - `src/client/Controllers/AbilityController.luau`
 - `dionehyeh/Ascendant.git`
 - `ARCHITECTURE.md`
+- `starter.md`
 - `ASSET_REGISTER.md`
 - `blueprint.md`
-- `starter.md`
-- `rokit.toml`
-- `selene.toml`
 - `default.project.json`
-- `src/server/Bootstrap.server.luau`
-- `src/client/UI/PrototypeHUD.luau`
+- `selene.toml`
+- `rokit.toml`
 - `src/client/Controllers/CombatController.luau`
 - `src/client/Controllers/MovementController.luau`
+- `src/client/UI/PrototypeHUD.luau`
 - `src/server/Services/CombatService.luau`
+- `src/server/Bootstrap.server.luau`
 
 ## Open questions
 - None logged yet.

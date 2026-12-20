@@ -1,6 +1,6 @@
 # Project Status
 
-**Current Phase:** Phase 2 — Combat Prototype (Built; Pending Live Playtest)  
+**Current Phase:** Phase 3–5 Vertical Slice (Progression, Smithing, Party, Multi-Enemy Outpost — Built; Pending Playtest)  
 **Target Budget:** ₹0  
 **Repository:** `https://github.com/dionehyeh/Ascendant.git`
 
@@ -30,12 +30,15 @@
 
 ## Active Blockers / Gate
 
-- **Phase 1 verified in Studio** via Vinegar on CachyOS Linux (movement, camera, dash, *Astral Wave* confirmed working).
-- **Phase 2 Combat Prototype built** (3-hit light combo, dodge i-frames + attack cancel, soft target lock, telegraphed `WardenConstruct_TEMP_GREYBOX` slam + `1.4s` Exposed counter window, player/enemy HUD).
-- **Pending Live Playtest:** Reopen `Ascendant.rbxl` in Studio (Vinegar or Windows) and hit **Play** to verify Phase 2 combat feel before starting Phase 3 (Progression).
+- **Phases 1–4 Vertical Slice built on Linux** (Vinegar + Rojo workflow; dual-boot Windows sync retired per `TD-006`).
+- **Pending Live Playtest:** Reopen `Ascendant.rbxl` in Studio via Vinegar and hit **Play** to test:
+  - Target Lock `[F]` with 3D diamond reticle (`LOCKED [F]`),
+  - Gathering (`IronVein` / `AstralCrystal`), Smithing (`ForgeAnvil` / `[C]`), visible equipped blades (`Bag [I]`),
+  - Level/XP + Astral Mastery scaling, Obelisk landmark discovery, `Master Kaelen` NPC prompt,
+  - Two telegraphed enemies (`Warden` Slam + `Stalker` Lunge), and `Party [P]` shared credit.
 
 ## Next Steps
 
-1. Reopen `Ascendant.rbxl` in Studio and hit **Play**.
-2. Test `LMB` 3-hit combo, `LeftShift` dodge through Warden's `0.75s` red slam telegraph, `Q` *Astral Wave* during `1.4s` cyan `EXPOSED` window (`1.5x` Counter), and `Tab`/`MMB` target lock.
-3. Report combat pacing/feel feedback before starting Phase 3 (Progression Prototype).
+1. Reopen `Ascendant.rbxl` in Studio (via Vinegar) and press **Play**.
+2. Test `F` Target Lock, `[E]` prompts on Ore/Crystals/NPC/Obelisk/Anvil, `[C]` Forge, `[I]` Equip Blade, and `[J]` Quests.
+3. Report balance, feel, or UI feedback before Phase 5 expansion (dungeons, player trading, additional regions).

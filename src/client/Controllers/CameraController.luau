@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
@@ -19,6 +20,51 @@ local hasAnchor = false
 local dragging = false
 local lockedTarget: Model? = nil
 local punchOffset = Vector3.zero
+local lockBillboard: BillboardGui? = nil
+
+local function updateLockReticle()
+	if lockBillboard then
+		lockBillboard:Destroy()
+		lockBillboard = nil
+	end
+	if not lockedTarget or not lockedTarget.PrimaryPart then
+		return
+	end
+
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "TargetLockReticle"
+	gui.Size = UDim2.fromOffset(72, 72)
+	gui.AlwaysOnTop = true
+	gui.Adornee = lockedTarget.PrimaryPart
+	gui.Parent = lockedTarget.PrimaryPart
+
+	local ring = Instance.new("Frame")
+	ring.Size = UDim2.fromOffset(44, 44)
+	ring.Position = UDim2.fromScale(0.5, 0.5)
+	ring.AnchorPoint = Vector2.new(0.5, 0.5)
+	ring.Rotation = 45
+	ring.BackgroundTransparency = 1
+	ring.Parent = gui
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 3
+	stroke.Color = Color3.fromRGB(72, 232, 255)
+	stroke.Parent = ring
+
+	local tag = Instance.new("TextLabel")
+	tag.Size = UDim2.fromOffset(72, 16)
+	tag.Position = UDim2.new(0.5, 0, 1, -14)
+	tag.AnchorPoint = Vector2.new(0.5, 0)
+	tag.BackgroundTransparency = 1
+	tag.Text = "LOCKED [F]"
+	tag.Font = Enum.Font.GothamBold
+	tag.TextSize = 11
+	tag.TextColor3 = Color3.fromRGB(120, 240, 255)
+	tag.TextStrokeTransparency = 0.2
+	tag.Parent = gui
+
+	lockBillboard = gui
+end
 
 local function findNearestTarget(fromPos: Vector3): Model?
 	local outpost = Workspace:FindFirstChild("VerdantOutpost")
@@ -47,6 +93,7 @@ end
 function CameraController.ToggleLock(): Model?
 	if lockedTarget then
 		lockedTarget = nil
+		updateLockReticle()
 		return nil
 	end
 	local char = Players.LocalPlayer.Character
@@ -55,6 +102,7 @@ function CameraController.ToggleLock(): Model?
 		return nil
 	end
 	lockedTarget = findNearestTarget(root.Position)
+	updateLockReticle()
 	return lockedTarget
 end
 
@@ -63,6 +111,7 @@ function CameraController.GetLockedTarget(): Model?
 		local hum = lockedTarget:FindFirstChildOfClass("Humanoid")
 		if not lockedTarget.Parent or not hum or hum.Health <= 0 then
 			lockedTarget = nil
+			updateLockReticle()
 		end
 	end
 	return lockedTarget
@@ -96,6 +145,10 @@ function CameraController.GetFlatAimDirection(fromPos: Vector3?): Vector3
 end
 
 function CameraController.Init()
+	pcall(function()
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+	end)
+
 	local localPlayer = Players.LocalPlayer
 	local cfg = CombatTuning.Camera
 
@@ -107,7 +160,8 @@ function CameraController.Init()
 			dragging = true
 			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCurrentPosition
 		elseif
-			input.KeyCode == Enum.KeyCode.Tab
+			input.KeyCode == Enum.KeyCode.F
+			or input.KeyCode == Enum.KeyCode.Tab
 			or input.UserInputType == Enum.UserInputType.MouseButton3
 			or input.KeyCode == Enum.KeyCode.ButtonR3
 		then
@@ -165,10 +219,11 @@ function CameraController.Init()
 				local toTarget = target.PrimaryPart.Position - root.Position
 				if toTarget.Magnitude > cfg.LockDistance * 1.25 then
 					lockedTarget = nil
+					updateLockReticle()
 				else
 					local desiredYaw = math.deg(math.atan2(-toTarget.X, -toTarget.Z))
 					local diff = ((desiredYaw - yawDeg + 180) % 360) - 180
-					yawDeg += diff * math.min(1, dt * 6)
+					yawDeg += diff * math.min(1, dt * 8)
 				end
 			end
 

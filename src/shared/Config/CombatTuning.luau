@@ -3,6 +3,7 @@
 local GameTypes = require(script.Parent.Parent.Types.GameTypes)
 
 type LightStepSpec = GameTypes.LightStepSpec
+type EnemyArchetypeSpec = GameTypes.EnemyArchetypeSpec
 
 local LIGHT_COMBO: { LightStepSpec } = {
 	{
@@ -34,6 +35,45 @@ local LIGHT_COMBO: { LightStepSpec } = {
 	},
 }
 
+local ENEMIES: { [string]: EnemyArchetypeSpec } = {
+	Warden = {
+		Id = "Warden",
+		DisplayName = "[TEMP_GREYBOX] Warden Construct",
+		MaxHealth = 180,
+		WalkSpeed = 9,
+		AggroRange = 24,
+		AttackRange = 9,
+		SlamRadius = 11.5,
+		SlamDamage = 22,
+		WindupSeconds = 0.75,
+		ExposedSeconds = 1.4,
+		RecoverySeconds = 1.15,
+		RewardXP = 55,
+		DropItemId = "AstralShard",
+		AttackMode = "Slam",
+	},
+	Stalker = {
+		Id = "Stalker",
+		DisplayName = "[TEMP_GREYBOX] Ruin Stalker",
+		MaxHealth = 110,
+		WalkSpeed = 14,
+		AggroRange = 28,
+		AttackRange = 14,
+		SlamRadius = 7.5,
+		SlamDamage = 15,
+		WindupSeconds = 0.55,
+		ExposedSeconds = 1.15,
+		RecoverySeconds = 0.9,
+		RewardXP = 35,
+		DropItemId = "IronOre",
+		AttackMode = "Lunge",
+	},
+}
+
+local function xpForNextLevel(level: number): number
+	return 100 + (level - 1) * 60
+end
+
 return {
 	Movement = {
 		BaseWalkSpeed = 18,
@@ -52,24 +92,22 @@ return {
 		MouseSensitivity = 0.28,
 		TouchSensitivity = 0.35,
 		PositionDamping = 18,
-		LockDistance = 48,
+		LockDistance = 52,
 	},
 	Combat = {
 		ComboResetSeconds = 0.9,
 		LightCombo = LIGHT_COMBO,
 	},
-	Enemy = {
-		WardenMaxHealth = 180,
-		AggroRange = 22,
-		LeashRange = 46,
-		SlamRadius = 11.5,
-		SlamDamage = 22,
-		WindupSeconds = 0.75,
-		ExposedSeconds = 1.4,
-		RecoverySeconds = 1.15,
+	Enemies = ENEMIES,
+	Progression = {
+		XpForNextLevel = xpForNextLevel,
+		SmithingXpPerLevel = 80,
+		AstralMasteryXpPerRank = 60,
+		GatherCooldownSeconds = 12,
 	},
 	Security = {
 		MinRequestInterval = 0.16,
 		CooldownGraceSeconds = 0.08,
+		MaxInteractDistance = 18,
 	},
 }

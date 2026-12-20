@@ -12,6 +12,11 @@ export type RemotesTable = {
 	AttackEffect: RemoteEvent,
 	HitFeedback: RemoteEvent,
 	EnemyTelegraph: RemoteEvent,
+	ProfileSync: RemoteEvent,
+	CraftRecipe: RemoteEvent,
+	EquipItem: RemoteEvent,
+	PartyAction: RemoteEvent,
+	NotifyToast: RemoteEvent,
 }
 
 local REMOTE_NAMES = {
@@ -22,6 +27,11 @@ local REMOTE_NAMES = {
 	"AttackEffect",
 	"HitFeedback",
 	"EnemyTelegraph",
+	"ProfileSync",
+	"CraftRecipe",
+	"EquipItem",
+	"PartyAction",
+	"NotifyToast",
 }
 
 local function ensureFolder(): Folder

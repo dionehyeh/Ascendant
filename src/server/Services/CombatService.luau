@@ -9,6 +9,8 @@ local AbilityDefs = require(Shared.Definitions.AbilityDefs)
 local CombatTuning = require(Shared.Config.CombatTuning)
 local Remotes = require(Shared.Net.Remotes)
 
+local ProgressionService = require(script.Parent.ProgressionService)
+
 type RemotesTable = Remotes.RemotesTable
 
 local CombatService = {}
@@ -18,6 +20,7 @@ local abilityReadyAt: { [Player]: { [string]: number } } = {}
 local lightReadyAt: { [Player]: number } = {}
 local dodgeReadyAt: { [Player]: number } = {}
 local invulnerableUntil: { [Player]: number } = {}
+local enemyContributors: { [Model]: { [Player]: boolean } } = {}
 
 local function isFiniteVector(vec: Vector3): boolean
 	return vec.X == vec.X and vec.Y == vec.Y and vec.Z == vec.Z
@@ -70,7 +73,8 @@ local function applyCorridorHits(
 	rangeStuds: number,
 	widthStuds: number,
 	baseDamage: number,
-	counterMultiplier: number
+	counterMultiplier: number,
+	isAstral: boolean
 )
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -82,12 +86,19 @@ local function applyCorridorHits(
 		Workspace:GetPartBoundsInBox(corridorCFrame, Vector3.new(widthStuds, 8, rangeStuds), params)
 
 	local seenModels: { [Model]: boolean } = {}
+	local hitAny = false
 	for _, part in parts do
 		local model = part:FindFirstAncestorOfClass("Model")
 		if model and not seenModels[model] then
 			seenModels[model] = true
 			local humanoid = model:FindFirstChildOfClass("Humanoid")
 			if humanoid and humanoid.Health > 0 and model:GetAttribute("CombatTarget") == true then
+				hitAny = true
+				if not enemyContributors[model] then
+					enemyContributors[model] = {}
+				end
+				enemyContributors[model][attacker] = true
+
 				local isExposed = model:GetAttribute("Exposed") == true
 				local mult = if isExposed then counterMultiplier else 1.0
 				local finalDamage = math.floor((baseDamage * mult) + 0.5)
@@ -98,11 +109,21 @@ local function applyCorridorHits(
 			end
 		end
 	end
+
+	if hitAny and isAstral then
+		ProgressionService.GrantAstralMasteryXP(attacker, 15)
+	end
 end
 
 function CombatService.IsPlayerInvulnerable(player: Player): boolean
 	local untilTime = invulnerableUntil[player] or 0
 	return os.clock() <= untilTime
+end
+
+function CombatService.ConsumeContributors(model: Model): { [Player]: boolean }
+	local map = enemyContributors[model] or {}
+	enemyContributors[model] = nil
+	return map
 end
 
 function CombatService.Init(remotes: RemotesTable)
@@ -115,8 +136,8 @@ function CombatService.Init(remotes: RemotesTable)
 	end)
 
 	remotes.DodgeIntent.OnServerEvent:Connect(function(player: Player)
-		local _, _, _ = getAliveCharacter(player)
-		if not player.Character then
+		local character = getAliveCharacter(player)
+		if not character then
 			return
 		end
 		local now = os.clock()
@@ -154,6 +175,7 @@ function CombatService.Init(remotes: RemotesTable)
 			local aimDir = sanitizeAimDirection(rawDir)
 				or Vector3.new(rootPart.CFrame.LookVector.X, 0, rootPart.CFrame.LookVector.Z).Unit
 
+			local totalDamage = stepSpec.Damage + ProgressionService.GetWeaponDamageBonus(player)
 			local origin = rootPart.Position + aimDir * 1.5
 			remotes.AttackEffect:FireAllClients(player, stepIndex, origin, aimDir)
 			applyCorridorHits(
@@ -164,8 +186,9 @@ function CombatService.Init(remotes: RemotesTable)
 				aimDir,
 				stepSpec.RangeStuds,
 				stepSpec.WidthStuds,
-				stepSpec.Damage,
-				stepSpec.CounterMultiplier
+				totalDamage,
+				stepSpec.CounterMultiplier,
+				false
 			)
 		end
 	)
@@ -202,6 +225,10 @@ function CombatService.Init(remotes: RemotesTable)
 				or Vector3.new(rootPart.CFrame.LookVector.X, 0, rootPart.CFrame.LookVector.Z).Unit
 			playerCooldowns[abilityId] = now + spec.CooldownSeconds
 
+			local totalDamage = spec.BaseDamage
+				+ ProgressionService.GetWeaponDamageBonus(player)
+				+ ProgressionService.GetAstralBonus(player)
+
 			local origin = rootPart.Position + aimDir * 2.5
 			remotes.AbilityEffect:FireAllClients(player, abilityId, origin, aimDir)
 
@@ -218,8 +245,9 @@ function CombatService.Init(remotes: RemotesTable)
 					aimDir,
 					spec.RangeStuds,
 					spec.WidthStuds,
-					spec.BaseDamage,
-					spec.CounterMultiplier
+					totalDamage,
+					spec.CounterMultiplier,
+					true
 				)
 			end)
 		end
