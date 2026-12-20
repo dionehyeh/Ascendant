@@ -18,16 +18,23 @@ ASCENDANT: Realms of Eternity — multiplayer anime-inspired fantasy RPG built o
 - gotcha: Host RAM is 7.1 GiB (with 15 GiB swap); keep textures downscaled (256-512px) and close heavy apps during Studio/Godot runs (PROJECT_STATUS.md)
 - Key files: blueprint.md (constitution v3.0), starter.md (Phase 0 gate), ENGINE_COMPARISON.md, ASSET_REGISTER.md, ARCHITECTURE.md
 - Phase 1 Visual Prototype built (VerdantOutpost greybox, CameraController, MovementController, AbilityController, CombatService, GraphicsController, PrototypeHUD); selene 0 errors/warnings, stylua clean, rojo build ok; pending live Roblox Studio playtest on Windows
+- New feature: feat(phase1): scaffold Rojo project and Phase 1 Verdant Outpost slice [default.project.json]
 
 ## Key files
 - `ENGINE_COMPARISON.md`
-- `dionehyeh/Ascendant.git`
 - `TECHNICAL_DECISIONS.md`
 - `PROJECT_STATUS.md`
+- `dionehyeh/Ascendant.git`
+- `ASSET_REGISTER.md`
+- `ARCHITECTURE.md`
 - `blueprint.md`
 - `starter.md`
-- `ARCHITECTURE.md`
-- `ASSET_REGISTER.md`
+- `default.project.json`
+- `src/client/Controllers/CameraController.luau`
+- `rokit.toml`
+- `selene.toml`
+- `src/client/Bootstrap.client.luau`
+- `src/client/Controllers/AbilityController.luau`
 
 ## Open questions
 - None logged yet.
